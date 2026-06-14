@@ -35,6 +35,11 @@ swaps that make it portable:
   Project board's **Todo** column and launches headless implementers for
   them, reconciling the Kanban from issue/PR state. Run it on a loop
   (`/loop 5m /dispatch`) and steer by moving cards into Todo.
+- **`/inspect`** — read-only status of in-flight work. Aggregate
+  (`/inspect`) or deep dive (`/inspect <n>`): live worktree diff +
+  streamed activity + board + PR. Mutates nothing; run on the main thread
+  or in a dedicated observer session. Dashboard it with `/loop 30s
+  /inspect`.
 
 **Agents** (`.claude/agents/`): `architect` (plan/decompose), `coder`
 (implement, test-first), `qa` (write tests), `reviewer` (the review
