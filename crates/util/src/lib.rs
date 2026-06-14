@@ -20,6 +20,12 @@ pub fn truncate_middle(hex: &str, keep: usize) -> String {
     }
 }
 
+/// Returns `true` iff `s` is non-empty and every character is a hexadecimal
+/// digit (`0-9`, `a-f`, or `A-F`). The empty string is not valid hex.
+pub fn is_hex(s: &str) -> bool {
+    !s.is_empty() && s.chars().all(|c| c.is_ascii_hexdigit())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -66,5 +72,29 @@ mod tests {
         // The signature accepts arbitrary &str; char-boundary slicing must
         // never panic even on multi-byte codepoints.
         assert_eq!(truncate_middle("ααααββββ", 2), "αα…ββ");
+    }
+
+    #[test]
+    fn valid_hex_lowercase_is_true() {
+        assert!(is_hex("0123456789abcdef"));
+    }
+
+    #[test]
+    fn empty_string_is_not_hex() {
+        assert!(!is_hex(""));
+    }
+
+    #[test]
+    fn non_hex_chars_are_false() {
+        assert!(!is_hex("12xy"));
+        assert!(!is_hex("deadbeefg"));
+        assert!(!is_hex("0x1234")); // the `x` prefix is not a hex digit
+        assert!(!is_hex("12 34")); // whitespace is not a hex digit
+    }
+
+    #[test]
+    fn mixed_case_is_true() {
+        assert!(is_hex("DeadBeef"));
+        assert!(is_hex("aF09"));
     }
 }
