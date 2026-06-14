@@ -57,15 +57,23 @@ script's built-in watch mode in a dedicated terminal/tmux pane:
 ```
 
 This builds the Rust renderer (`tools/dash`, `be-dash`) once and refreshes
-a styled dashboard in place every few seconds (`DISPATCH_WATCH_SECS`,
-default 6) — a bordered table of running implementers with color-coded
-status, board column chips, and the Todo queue. Ctrl-C to quit. No model
-cost; it only reads. If `cargo` isn't available it falls back to a
-plain-text refresh.
+a styled dashboard in place every `DISPATCH_WATCH_SECS` (**default 30s**) —
+a bordered table of running implementers with color-coded status, board
+column chips, and the Todo queue. Ctrl-C to quit. No model cost; it only
+reads. If `cargo` isn't available it falls back to a plain-text refresh.
+
+**Mind the API budget.** Each refresh reads the board via `gh`'s GraphQL
+API (5000 req/hr, shared across all tools and agents), so the default is a
+gentle 30s — a left-open dashboard at a few seconds can exhaust the hourly
+limit on its own (and then every `gh` call, including the dispatcher's,
+fails until reset). Drop `DISPATCH_WATCH_SECS` for a snappier refresh only
+when you're actively watching. If the board read is rate-limited, the
+dashboard shows a `⚠ rate limit` banner and keeps showing the local
+running implementers (their worktree diffs/activity need no API).
 
 Plumbing: `inspect.sh --json` emits the structured snapshot (running
-implementers + board counts + queue) that `be-dash` renders — useful on
-its own for any tooling.
+implementers + board counts + queue + any `error`) that `be-dash` renders
+— useful on its own for any tooling.
 
 ## Notes
 

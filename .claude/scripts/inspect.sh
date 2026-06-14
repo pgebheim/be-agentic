@@ -76,8 +76,11 @@ USAGE
 fi
 
 if [ "$ARG" = "--watch" ]; then
-  # pretty live dashboard: build the Rust renderer once, then refresh in place
-  secs="${DISPATCH_WATCH_SECS:-6}"
+  # pretty live dashboard: build the Rust renderer once, then refresh in place.
+  # Board reads go through gh's GraphQL API (5000/hr, shared across all tools),
+  # so default to a gentle 30s — a left-open dashboard at 6s can exhaust the
+  # budget on its own. Override with DISPATCH_WATCH_SECS for a snappier refresh.
+  secs="${DISPATCH_WATCH_SECS:-30}"
   bin="$ROOT/target/debug/be-dash"
   command -v cargo >/dev/null 2>&1 && ( cd "$ROOT" && cargo build -q -p be-dash 2>/dev/null )
   if [ -x "$bin" ]; then
@@ -100,7 +103,18 @@ def sh(a):
 def alive(pid):
     try: os.kill(int(pid), 0); return True
     except Exception: return False
-items=json.loads(sh(["gh","project","item-list",PROJECT,"--owner",OWNER,"--limit","100","--format","json"]) or '{"items":[]}', strict=False).get("items",[])
+# Board read (GraphQL) — on failure (rate limit, auth) degrade gracefully:
+# surface the error but still show the LOCAL running implementers below,
+# instead of a silently-empty board that looks like "no work".
+ERR=None
+_b=subprocess.run(["gh","project","item-list",PROJECT,"--owner",OWNER,"--limit","100","--format","json"], capture_output=True, text=True)
+if _b.returncode!=0 or not _b.stdout.strip():
+    lines=(_b.stderr or "").strip().splitlines()
+    msg=lines[-1] if lines else "board read failed"
+    if "rate limit" in msg.lower() or "unknown owner type" in msg.lower(): msg="GitHub API rate limit — board unavailable"
+    ERR=msg[:90]; items=[]
+else:
+    items=json.loads(_b.stdout, strict=False).get("items",[])
 status_by={}; title_by={}
 for it in items:
     c=it.get("content") or {}
@@ -154,7 +168,7 @@ for lf in sorted(glob.glob(os.path.join(DDIR,"*.lock"))):
     running.append(dict(n=n, title=title_by.get(n,""), status=status_by.get(n) or "—",
                         up=up, added=added, removed=removed, files=files,
                         pr=pr_by.get(n,"—"), activity=act or "…"))
-print(json.dumps(dict(running=running, board=dict(board), todo=todo)))
+print(json.dumps(dict(running=running, board=dict(board), todo=todo, error=ERR)))
 PY
   exit 0
 fi

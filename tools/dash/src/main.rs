@@ -20,6 +20,8 @@ struct Data {
     board: HashMap<String, i64>,
     #[serde(default)]
     todo: Vec<String>,
+    #[serde(default)]
+    error: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -83,6 +85,15 @@ fn main() {
         "⬢ be-agentic · dispatch dashboard".bold().bright_magenta()
     );
     println!();
+
+    if let Some(err) = &data.error {
+        println!("  {}", format!("⚠ {err}").bold().yellow());
+        println!(
+            "  {}",
+            "(local view of running implementers still below)".dimmed()
+        );
+        println!();
+    }
 
     if data.running.is_empty() {
         println!("  {}", "no implementers running".dimmed());
