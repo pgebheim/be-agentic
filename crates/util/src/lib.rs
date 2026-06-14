@@ -26,6 +26,20 @@ pub fn is_hex(s: &str) -> bool {
     !s.is_empty() && s.chars().all(|c| c.is_ascii_hexdigit())
 }
 
+/// Encode `bytes` as a lowercase hex string: each byte becomes two digits,
+/// e.g. `[0xde, 0xad]` → `"dead"`. An empty slice yields `""`. This is the
+/// counterpart to [`is_hex`] — its output always satisfies `is_hex` when
+/// `bytes` is non-empty.
+pub fn to_hex(bytes: &[u8]) -> String {
+    use std::fmt::Write as _;
+    let mut s = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        // Writing to a String is infallible, so the result can't error.
+        let _ = write!(s, "{b:02x}");
+    }
+    s
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,5 +110,39 @@ mod tests {
     fn mixed_case_is_true() {
         assert!(is_hex("DeadBeef"));
         assert!(is_hex("aF09"));
+    }
+
+    #[test]
+    fn empty_slice_is_empty_string() {
+        assert_eq!(to_hex(&[]), "");
+    }
+
+    #[test]
+    fn single_byte_is_two_digits() {
+        assert_eq!(to_hex(&[0x00]), "00");
+        assert_eq!(to_hex(&[0x0f]), "0f");
+        assert_eq!(to_hex(&[0xff]), "ff");
+    }
+
+    #[test]
+    fn multi_byte_concatenates() {
+        assert_eq!(to_hex(&[0xde, 0xad]), "dead");
+        assert_eq!(to_hex(&[0xde, 0xad, 0xbe, 0xef]), "deadbeef");
+    }
+
+    #[test]
+    fn output_is_lowercase() {
+        // Bytes whose hex digits include a-f must render lowercase.
+        let s = to_hex(&[0xab, 0xcd, 0xef]);
+        assert_eq!(s, "abcdef");
+        assert_eq!(s, s.to_lowercase());
+    }
+
+    #[test]
+    fn round_trips_through_is_hex() {
+        // Anything to_hex emits for a non-empty slice is valid hex.
+        assert!(is_hex(&to_hex(&[
+            0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef
+        ])));
     }
 }
