@@ -5,7 +5,8 @@
 //! loop lives in `inspect.sh --watch`, which pipes fresh JSON in each tick.
 
 use std::collections::HashMap;
-use std::io::Read;
+use std::fmt::Write as _;
+use std::io::{Read, Write as _};
 
 use comfy_table::presets::UTF8_FULL;
 use comfy_table::{Cell, Color, ContentArrangement, Table};
@@ -20,6 +21,8 @@ struct Data {
     board: HashMap<String, i64>,
     #[serde(default)]
     todo: Vec<String>,
+    #[serde(default)]
+    error: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -74,18 +77,32 @@ fn trunc(s: &str, n: usize) -> String {
 }
 
 fn main() {
-    let mut buf = String::new();
-    let _ = std::io::stdin().read_to_string(&mut buf);
-    let data: Data = serde_json::from_str(&buf).unwrap_or_default();
+    let mut input = String::new();
+    let _ = std::io::stdin().read_to_string(&mut input);
+    let data: Data = serde_json::from_str(&input).unwrap_or_default();
 
-    println!(
+    // Build the whole frame into a buffer first, then emit it in an
+    // in-place-friendly way (see the bottom of main).
+    let mut out = String::new();
+    let _ = writeln!(
+        out,
         "{}",
         "⬢ be-agentic · dispatch dashboard".bold().bright_magenta()
     );
-    println!();
+    let _ = writeln!(out);
+
+    if let Some(err) = &data.error {
+        let _ = writeln!(out, "  {}", format!("⚠ {err}").bold().yellow());
+        let _ = writeln!(
+            out,
+            "  {}",
+            "(local view of running implementers still below)".dimmed()
+        );
+        let _ = writeln!(out);
+    }
 
     if data.running.is_empty() {
-        println!("  {}", "no implementers running".dimmed());
+        let _ = writeln!(out, "  {}", "no implementers running".dimmed());
     } else {
         let mut table = Table::new();
         table
@@ -104,10 +121,10 @@ fn main() {
                 Cell::new(trunc(&r.activity, 44)),
             ]);
         }
-        println!("{table}");
+        let _ = writeln!(out, "{table}");
     }
 
-    println!();
+    let _ = writeln!(out);
     let order = ["Backlog", "Todo", "In Progress", "In Review", "Done"];
     let chips: Vec<String> = order
         .iter()
@@ -119,14 +136,27 @@ fn main() {
         })
         .collect();
     if !chips.is_empty() {
-        println!("  {} {}", "board:".bold(), chips.join("  ·  "));
+        let _ = writeln!(out, "  {} {}", "board:".bold(), chips.join("  ·  "));
     }
     let todo = if data.todo.is_empty() {
         "(empty)".dimmed().to_string()
     } else {
         data.todo.join(" ")
     };
-    println!("  {} {}", "todo: ".bold(), todo);
-    println!();
-    println!("  {}", "ctrl-c to quit · refreshing".dimmed());
+    let _ = writeln!(out, "  {} {}", "todo: ".bold(), todo);
+    let _ = writeln!(out);
+    let _ = writeln!(out, "  {}", "ctrl-c to quit · refreshing".dimmed());
+
+    // In-place-friendly emit: each line erases to end-of-line (\x1b[K) so a
+    // shrinking value can't leave stale characters, and the whole frame
+    // erases everything below it (\x1b[J). Paired with the cursor-home
+    // repaint in `inspect.sh --watch`, the screen updates live with no flash.
+    let mut frame = String::new();
+    for line in out.lines() {
+        frame.push_str(line);
+        frame.push_str("\x1b[K\n");
+    }
+    frame.push_str("\x1b[J");
+    print!("{frame}");
+    let _ = std::io::stdout().flush();
 }
