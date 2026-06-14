@@ -173,10 +173,14 @@ for entry in "${READY[@]:-}"; do
   fi
   setstatus "$itemid" "$S_INPROG"
   gh issue edit "$num" --repo "$REPO" --add-label in-progress >/dev/null 2>&1
+  # stream-json so the log carries live reasoning/tool-calls (--verbose is
+  # required with -p + stream-json). `/inspect <n>` formats it; you can also
+  # `tail -f $DDIR/$num.log | jq` directly.
   ( cd "$ROOT" && nohup claude -p "$prompt" \
       --permission-mode "$PERMISSION_MODE" ${MODEL:+--model "$MODEL"} --add-dir "$ROOT" \
+      --verbose --output-format stream-json </dev/null \
       >"$DDIR/$num.log" 2>&1 & echo $! >"$DDIR/$num.lock" )
-  note "  DISPATCHED $label  (pid $(cat "$DDIR/$num.lock"))  ->  tail -f $DDIR/$num.log"
+  note "  DISPATCHED $label  (pid $(cat "$DDIR/$num.lock"))  ->  /inspect $num  (or tail -f $DDIR/$num.log)"
   running=$((running+1))
 done
 note "── tick done ──"
