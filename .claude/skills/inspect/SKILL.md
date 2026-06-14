@@ -57,21 +57,27 @@ script's built-in watch mode in a dedicated terminal/tmux pane:
 ```
 
 This builds the Rust renderer (`tools/dash`, `be-dash`) once and refreshes
-a styled dashboard in place every `DISPATCH_WATCH_SECS` (**default 30s**) —
-a bordered table of running implementers with color-coded status, board
+a styled dashboard in place every `DISPATCH_WATCH_SECS` (**default 5s**) —
+a bordered table of active implementers with color-coded status, board
 column chips, and the Todo queue. Ctrl-C to quit. No model cost; it only
 reads. If `cargo` isn't available it falls back to a plain-text refresh.
 
-**Mind the API budget.** Each refresh reads the board via `gh`'s GraphQL
-API (5000 req/hr, shared across all tools and agents), so the default is a
-gentle 30s — a left-open dashboard at a few seconds can exhaust the hourly
-limit on its own (and then every `gh` call, including the dispatcher's,
-fails until reset). Drop `DISPATCH_WATCH_SECS` for a snappier refresh only
-when you're actively watching. If the board read is rate-limited, the
-dashboard shows a `⚠ rate limit` banner and keeps showing the local
-running implementers (their worktree diffs/activity need no API).
+**Why a 5s refresh is safe now.** The expensive part — the board read — is
+`gh`'s GraphQL API (5000 req/hr, **shared across all your tools**, and
+Projects-v2 is GraphQL-only). So `inspect.sh --json` **caches** the board
+(and the PR list) for `DISPATCH_BOARD_TTL` (default 120s): a frequent
+refresh only re-reads the cache plus the cheap **local** signals (process,
+worktree diff, log), and the board itself is polled only ~once every 2 min.
+PR reads go through **REST** (`gh api`), a separate budget from GraphQL. If
+a live board read fails (rate-limited), the dashboard shows a `⚠` banner
+and falls back to the last cache rather than going blank.
 
-Plumbing: `inspect.sh --json` emits the structured snapshot (running
+The "active" table is the union of **live dispatch locks** and **board
+items in In Progress / In Review**, so nested epic children (which run
+inside the epic's session and have no lock of their own) appear once their
+card reaches In Progress.
+
+Plumbing: `inspect.sh --json` emits the structured snapshot (active
 implementers + board counts + queue + any `error`) that `be-dash` renders
 — useful on its own for any tooling.
 

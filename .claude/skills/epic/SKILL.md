@@ -145,7 +145,13 @@ least one child (`feature` issue with `Part of #<epic>`).
 4. **Update each child issue** to name the branch: append a line *"Target
    branch: `epic/<epic>-<slug>` (not the default branch)."* via
    `gh issue edit`.
-5. **Report:** integration branch, children, next step (`/epic next` or
+5. **Move the epic card to In Progress** (the skill owns this):
+   `.claude/scripts/set-status.sh <epic> "In Progress"`. The children's
+   statuses are owned by `/implement` (which `/epic next` calls) — it sets
+   each child In Progress on start and In Review when its PR opens — so the
+   board tracks the epic's progress child by child. `Done` comes from the
+   GitHub "Item closed → Done" workflow when `next` closes a merged child.
+6. **Report:** integration branch, children, next step (`/epic next` or
    `/epic run`).
 
 ## `next`

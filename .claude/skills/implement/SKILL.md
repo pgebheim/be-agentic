@@ -31,8 +31,12 @@ Print the resolved issue and inference path as the first line, e.g.
 
 1. Fetch the issue: `gh issue view <n> --json number,title,body,labels`.
    The body is the spec.
-2. Mark it in progress:
-   `gh issue edit <n> --add-label in-progress --add-assignee @me`.
+2. Mark it in progress — **both** the label and the board Status (this skill
+   owns the status transition; don't skip it even for a "trivial" ticket):
+   ```bash
+   gh issue edit <n> --add-label in-progress --add-assignee @me
+   .claude/scripts/set-status.sh <n> "In Progress"
+   ```
 3. **Determine the base branch** (per WORKFLOW.md):
    - If this issue is a child of an epic with an active integration
      branch (`epic/<parent>-*`), base is that integration branch.
@@ -151,6 +155,10 @@ P0/P1 + 2 P2 (deferred)`.
    - If base is an **integration branch**: write `Part of #<n>` (the
      `/epic` flow closes the child explicitly on merge into integration).
 4. Capture the PR number/URL.
+5. **Move the board Status to In Review** (the skill owns this transition):
+   ```bash
+   .claude/scripts/set-status.sh <n> "In Review"
+   ```
 
 **Do NOT `gh pr merge` here.** This skill never auto-merges. Auto-merge
 into an integration branch is `/epic next`'s call.
