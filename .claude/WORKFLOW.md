@@ -1,0 +1,104 @@
+# Multi-Agent Workflow — Conventions
+
+This file is the single source of truth for the portable agent workflow.
+Skills (`/spec`, `/ticket`, `/sprint`, `/epic`, `/implement`) and agents
+(`architect`, `coder`, `qa`, `reviewer`, `debugger`) all cite it so the
+contract is defined once.
+
+The whole suite is **backend-portable**: it tracks work in **GitHub
+Issues + PRs** via the `gh` CLI and runs a **local review gate** instead
+of any hosted review bot. There are no Linear, Codex, or stack-specific
+dependencies. To drop this into another repo, copy `.claude/` and edit
+`AGENTS.md` (the project/stack conventions) — nothing in the skills
+hardcodes a language or framework.
+
+## Issue model (GitHub Issues as the board)
+
+| Concept | How it's represented |
+|---|---|
+| **Ticket** | A GitHub issue. |
+| **Epic** | An issue labeled `epic` whose body holds a task list of its children: `- [ ] #N short title`. GitHub renders child-completion progress automatically. |
+| **Child of an epic** | A normal issue labeled `feature`, with `Part of #<epic>` in its body. |
+| **Sprint ticket** | An independent issue labeled `sprint` (no parent, lands on the default branch on its own). |
+| **Dependency** | A body line `Depends on: #3, #4`. Skills parse this to order work. (Portable and human-visible — we don't rely on GraphQL-only "blocked by".) |
+| **Priority** | A label: `p1` (urgent) … `p4` (low). |
+
+### Status mapping (issue state, no custom workflow needed)
+
+- **Backlog / Todo** → issue open, unassigned.
+- **In progress** → issue open, assigned, `in-progress` label, an open
+  (often draft) PR linked.
+- **In review** → PR open and out of draft.
+- **Done** → issue closed.
+
+GitHub auto-closes an issue when a PR with `Closes #N` in its body merges
+**into the default branch**. For child PRs that merge into an epic
+**integration branch** (not the default branch), the auto-close does NOT
+fire — the `/epic` skill closes the child issue explicitly with
+`gh issue close` when the child merges into the integration branch, and
+the final squash-to-`main` PR carries the `Closes #<epic>` line.
+
+### Labels (created once by `/ticket init`)
+
+`epic`, `feature`, `sprint`, `in-progress`, `p1`, `p2`, `p3`, `p4`.
+
+## Branch & PR conventions
+
+- **Feature branch:** `feat/<issue>-<slug>` or `fix/<issue>-<slug>`
+  (e.g. `feat/12-block-codec`). The issue number is in the branch name so
+  tooling and humans can trace it.
+- **Integration branch (epics only):** `epic/<issue>-<slug>`
+  (e.g. `epic/4-consensus-core`). Child PRs target this branch; it
+  squashes to the default branch as one PR at the end.
+- **PR title:** `type(#N): <summary>` — e.g. `feat(#12): block codec`.
+  Conventional-commit type prefix; issue number visible in the PR list.
+- **PR body** must contain:
+  - A summary of what changed.
+  - `Closes #N` (default-branch PRs) so the issue auto-closes on merge.
+    For child PRs into an integration branch, write `Part of #N` instead
+    and let `/epic` close the child explicitly.
+  - A short test plan.
+- **Never auto-merge to the default branch.** `/implement` opens PRs and
+  stops. Auto-merge into an *integration* branch is `/epic next`'s
+  decision, gated on a clean review.
+
+## The review gate (replaces any hosted review bot)
+
+Every PR passes a **local review gate** before it's considered done.
+There is no external bot; the gate is the `reviewer` agent walking
+`.claude/review-patterns.md` against the diff, plus the project's test
+and lint commands. Outcomes are reported as one of:
+
+- `clean` — tests pass, lint clean, reviewer found no P0/P1.
+- `actionable` — reviewer found P0/P1 findings; coder must address them.
+- `failed` — tests or build broke and couldn't be made green.
+
+`/implement` runs this gate (Step 4.5 self-review + Step 6 review loop)
+before handing back. `/epic next` only auto-merges a child into the
+integration branch when the gate returned `clean`.
+
+If the user has a hosted reviewer they like (e.g. a GitHub review bot or
+the `/code-review` skill), it composes on top — but the suite never
+depends on one being present.
+
+## Project commands (read from AGENTS.md)
+
+Skills and agents never hardcode a build/test command. They read
+`AGENTS.md` (and `README.md`) for the project's:
+
+- **test command** (this repo: `cargo test`),
+- **lint/format command** (this repo: `cargo clippy --all-targets -- -D warnings`
+  and `cargo fmt --all --check`),
+- **build command** (this repo: `cargo build`),
+- stack conventions and where new code lives.
+
+When porting to another repo, those lines in `AGENTS.md` are the only
+stack-specific edit required.
+
+## Worktrees (parallelism without collisions)
+
+`/implement` runs each ticket in an isolated git worktree under
+`.claude/worktrees/<slug>` so multiple agents can build different
+features at once without touching each other's tree or the user's
+working copy. Whichever PR lands second rebases on the updated base.
+This is what makes the "run features in parallel" demo safe.
