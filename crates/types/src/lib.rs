@@ -153,6 +153,11 @@ impl Block {
         self.height
     }
 
+    /// Whether this is the genesis block (height 0).
+    pub fn is_genesis(&self) -> bool {
+        self.height == 0
+    }
+
     /// The digest of this block's parent.
     pub fn parent_digest(&self) -> Digest {
         self.parent_digest
@@ -288,6 +293,14 @@ mod tests {
         let genesis = Block::genesis();
         assert_eq!(genesis.height(), 0);
         assert_eq!(genesis.parent_digest(), Digest::default());
+    }
+
+    #[test]
+    fn is_genesis_true_only_at_height_zero() {
+        assert!(Block::genesis().is_genesis());
+
+        let child = Block::new(1, Block::genesis().digest(), 1, vec![]);
+        assert!(!child.is_genesis());
     }
 
     #[test]
