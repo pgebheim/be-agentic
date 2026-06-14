@@ -18,7 +18,7 @@ hardcodes a language or framework.
 |---|---|
 | **Ticket** | A GitHub issue. |
 | **Epic** | An issue labeled `epic` whose body holds a task list of its children: `- [ ] #N short title`. GitHub renders child-completion progress automatically. |
-| **Child of an epic** | A normal issue labeled `feature`, with `Part of #<epic>` in its body. |
+| **Child of an epic** | A normal issue labeled `feature`, linked to the parent as a native GitHub **sub-issue** (so the Project board groups by parent and shows progress), with `Part of #<epic>` in its body as the human-readable backup. |
 | **Sprint ticket** | An independent issue labeled `sprint` (no parent, lands on the default branch on its own). |
 | **Dependency** | A body line `Depends on: #3, #4`. Skills parse this to order work. (Portable and human-visible — we don't rely on GraphQL-only "blocked by".) |
 | **Priority** | A label: `p1` (urgent) … `p4` (low). |
@@ -30,6 +30,14 @@ hardcodes a language or framework.
   (often draft) PR linked.
 - **In review** → PR open and out of draft.
 - **Done** → issue closed.
+
+### Project board columns (the queue)
+
+The GitHub Project's Status field is the Kanban: **Backlog** (parked) →
+**Todo** (the human "go" signal) → **In Progress** → **In Review** →
+**Done**. The `/dispatch` controller picks up only cards in **Todo** and
+reconciles the rest from the issue/PR state above. Move a card to Todo to
+hand it to the dispatcher; leave it in Backlog to hold it.
 
 GitHub auto-closes an issue when a PR with `Closes #N` in its body merges
 **into the default branch**. For child PRs that merge into an epic

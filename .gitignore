@@ -10,3 +10,6 @@ explorer/dist
 # local epic coordination state (integration-branch notes)
 .claude/epics/
 .claude/worktrees/
+
+# dispatcher runtime state (per-ticket logs + pid locks)
+.claude/dispatch/

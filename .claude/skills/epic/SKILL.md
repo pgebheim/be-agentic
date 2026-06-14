@@ -95,17 +95,27 @@ Decompose into a parent epic + 3–8 children, then chain into `start`.
    every real dependency (not optional — `next` reads this to pick the
    next unblocked child; without it the pick falls back to issue-number
    order and gets interleaved epics wrong).
-5. **Update the parent's checklist** to reference the children:
+5. **Link each child as a native GitHub sub-issue of the parent.** This is
+   what makes the Project board slice/group by parent and render the
+   parent's progress bar. After creating a child:
+   ```bash
+   CID=$(gh api repos/<owner>/<repo>/issues/<child> --jq '.id')   # integer id
+   gh api --method POST repos/<owner>/<repo>/issues/<epic>/sub_issues \
+     -F sub_issue_id=$CID
+   ```
+   The `Part of #<epic>` body line stays as the human-readable backup; the
+   sub-issue link is the structured one the board uses.
+6. **Update the parent's checklist** to reference the children:
    `gh issue edit <epic> --body` with `- [ ] #<child> title` lines.
-6. **Show a summary table:**
+7. **Show a summary table:**
 
    | # | Title | Priority | Depends on |
    |---|-------|----------|------------|
 
-7. **Chain into `start <epic>`.** Don't stop and ask — `plan` is
+8. **Chain into `start <epic>`.** Don't stop and ask — `plan` is
    plan-and-start. Banner: *"epic: plan — finished decomposition, cutting
    integration branch for #<epic>. Will not start running children."*
-8. **Stop after `start`.** Report the integration branch, the children,
+9. **Stop after `start`.** Report the integration branch, the children,
    and the next step (`/epic next` for one, `/epic run` for the loop).
    Don't auto-run.
 
