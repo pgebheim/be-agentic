@@ -1,6 +1,7 @@
 import { Header } from "./components/Header";
 import { Footer } from "./components/Footer";
 import { Hero } from "./components/Hero";
+import { Features } from "./components/Features";
 import { colors, spacing } from "./theme";
 
 /**
@@ -27,7 +28,8 @@ export function App() {
         }}
       >
         <Hero />
-        {/* Features and stats sections slot in after Hero */}
+        <Features />
+        {/* Stats section slots in after Features */}
       </main>
 
       <Footer />
