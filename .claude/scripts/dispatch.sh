@@ -102,16 +102,24 @@ PY
 declare -a READY
 running=0
 note "── dispatch tick ($([ $DRY = 1 ] && echo DRY-RUN || echo live)) ── repo $REPO project #$PROJECT"
+
+# Issue numbers whose feat/<n>- branch exists = "coding has started". Used as a
+# BACKSTOP only: the skills (/implement) own the In Progress transition, but a
+# headless agent that skips its set-status call still gets the card moved here.
+CODING=" $(git -C "$ROOT" for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null \
+  | sed -nE 's#^(feat|fix)/([0-9]+)-.*#\2#p' | sort -u | tr '\n' ' ') "
+
 while IFS=$'\t' read -r tag itemid num status lbls isclosed haspr depcsv; do
   [ "$tag" = "ITEM" ] || continue
   islive=0; alive "$num" && islive=1
   [ "$islive" = 1 ] && running=$((running+1))
+  coding=0; case "$CODING" in *" $num "*) coding=1;; esac
 
   # reconcile from truth (don't fight the human's Backlog/Todo choice)
   want=""
   if [ "$isclosed" = 1 ]; then want="$S_DONE"
   elif [ "$haspr" = 1 ]; then want="$S_REVIEW"
-  elif [ "$islive" = 1 ]; then want="$S_INPROG"
+  elif [ "$islive" = 1 ] || [ "$coding" = 1 ]; then want="$S_INPROG"
   fi
   if [ -n "$want" ]; then
     cur="$status"

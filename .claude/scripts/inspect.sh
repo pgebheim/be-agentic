@@ -19,6 +19,7 @@ PROJECT="${DISPATCH_PROJECT:-1}"
 set -uo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 DDIR="$ROOT/.claude/dispatch"
+mkdir -p "$DDIR"   # holds runtime state: lock files, logs, board/pr caches
 ARG="${1:-}"
 
 alive() { local lf="$DDIR/$1.lock"; [ -f "$lf" ] && kill -0 "$(cat "$lf" 2>/dev/null)" 2>/dev/null; }
@@ -77,10 +78,11 @@ fi
 
 if [ "$ARG" = "--watch" ]; then
   # pretty live dashboard: build the Rust renderer once, then refresh in place.
-  # Board reads go through gh's GraphQL API (5000/hr, shared across all tools),
-  # so default to a gentle 30s — a left-open dashboard at 6s can exhaust the
-  # budget on its own. Override with DISPATCH_WATCH_SECS for a snappier refresh.
-  secs="${DISPATCH_WATCH_SECS:-30}"
+  # The expensive board read (GraphQL) is cached with a TTL (DISPATCH_BOARD_TTL,
+  # default 120s), so a frequent refresh only re-reads the cache + cheap LOCAL
+  # signals (process, worktree diff, log). So we can refresh snappily (5s) for
+  # smooth local updates while the board itself is polled only every ~2 min.
+  secs="${DISPATCH_WATCH_SECS:-5}"
   bin="$ROOT/target/debug/be-dash"
   command -v cargo >/dev/null 2>&1 && ( cd "$ROOT" && cargo build -q -p be-dash 2>/dev/null )
   if [ -x "$bin" ]; then
@@ -103,81 +105,113 @@ fi
 
 if [ "$ARG" = "--json" ]; then
   DDIR="$DDIR" OWNER="$OWNER" REPO="$REPO" PROJECT="$PROJECT" python3 - <<'PY'
-import json, subprocess, os, glob, re
+import json, subprocess, os, glob, re, time
 from collections import Counter
 OWNER=os.environ.get("OWNER","pgebheim"); PROJECT=os.environ.get("PROJECT","1")
 REPO=os.environ.get("REPO","pgebheim/be-agentic"); DDIR=os.environ["DDIR"]
-def sh(a):
-    try: return subprocess.run(a, capture_output=True, text=True, timeout=25).stdout
-    except Exception: return ""
+TTL=int(os.environ.get("DISPATCH_BOARD_TTL","120"))
+BOARD_CACHE=os.path.join(DDIR,"board.cache.json"); PR_CACHE=os.path.join(DDIR,"pr.cache.json")
+
+def run(a):
+    try: return subprocess.run(a, capture_output=True, text=True, timeout=25)
+    except Exception:
+        class R: pass
+        r=R(); r.returncode=1; r.stdout=""; r.stderr="timeout"; return r
 def alive(pid):
     try: os.kill(int(pid), 0); return True
     except Exception: return False
-# Board read (GraphQL) — on failure (rate limit, auth) degrade gracefully:
-# surface the error but still show the LOCAL running implementers below,
-# instead of a silently-empty board that looks like "no work".
+def fresh(p):
+    return os.path.exists(p) and (time.time()-os.path.getmtime(p))<TTL
+def last_activity(logf):
+    if not os.path.exists(logf): return ""
+    for ln in reversed(open(logf, errors="replace").read().splitlines()):
+        ln=ln.strip()
+        if not ln: continue
+        try: e=json.loads(ln)
+        except Exception: continue
+        if e.get("type")=="assistant":
+            for c in e.get("message",{}).get("content",[]):
+                if c.get("type")=="tool_use":
+                    inp=c.get("input") or {}
+                    s=inp.get("command") or inp.get("file_path") or inp.get("description") or ""
+                    s=str(s).strip().splitlines()[0] if s else ""
+                    return ("%s: %s"%(c.get("name"),s)).strip(": ")
+                if c.get("type")=="text" and c.get("text","").strip():
+                    return c["text"].strip().replace("\n"," ")[:80]
+    return ""
+
+# Board (GraphQL — the one unavoidable GraphQL call). Cache it with a TTL so a
+# frequently-refreshing dashboard reads the cache, not the API; on a live-read
+# failure fall back to the last cache instead of going blank.
 ERR=None
-_b=subprocess.run(["gh","project","item-list",PROJECT,"--owner",OWNER,"--limit","100","--format","json"], capture_output=True, text=True)
-if _b.returncode!=0 or not _b.stdout.strip():
-    lines=(_b.stderr or "").strip().splitlines()
-    msg=lines[-1] if lines else "board read failed"
-    if "rate limit" in msg.lower() or "unknown owner type" in msg.lower(): msg="GitHub API rate limit — board unavailable"
-    ERR=msg[:90]; items=[]
+if fresh(BOARD_CACHE):
+    items=json.loads(open(BOARD_CACHE).read(), strict=False).get("items",[])
 else:
-    items=json.loads(_b.stdout, strict=False).get("items",[])
+    r=run(["gh","project","item-list",PROJECT,"--owner",OWNER,"--limit","100","--format","json"])
+    if r.returncode==0 and r.stdout.strip():
+        open(BOARD_CACHE,"w").write(r.stdout); items=json.loads(r.stdout, strict=False).get("items",[])
+    elif os.path.exists(BOARD_CACHE):
+        items=json.loads(open(BOARD_CACHE).read(), strict=False).get("items",[])
+        ERR="board cached %ds ago (live read failed)"%int(time.time()-os.path.getmtime(BOARD_CACHE))
+    else:
+        lines=(getattr(r,"stderr","") or "").strip().splitlines(); m=lines[-1] if lines else "board read failed"
+        if "rate limit" in m.lower() or "unknown owner" in m.lower(): m="GitHub API rate limit — board unavailable"
+        ERR=m[:90]; items=[]
+
 status_by={}; title_by={}
 for it in items:
     c=it.get("content") or {}
-    if c.get("number") is not None:
-        status_by[c["number"]]=it.get("status"); title_by[c["number"]]=c.get("title","")
+    if c.get("number") is not None: status_by[c["number"]]=it.get("status"); title_by[c["number"]]=c.get("title","")
 board=Counter(it.get("status") for it in items if it.get("status"))
 todo=["#%d"%it["content"]["number"] for it in items if it.get("status")=="Todo" and it.get("content")]
+
+# worktree branches (local, free)
 wt_by={}; cur=None
-for ln in sh(["git","worktree","list","--porcelain"]).splitlines():
+for ln in run(["git","worktree","list","--porcelain"]).stdout.splitlines():
     if ln.startswith("worktree "): cur=ln[9:]
     elif ln.startswith("branch "):
         m=re.search(r'refs/heads/(?:feat|fix)/(\d+)-', ln)
         if m: wt_by[int(m.group(1))]=cur
+
+# PRs via REST (separate budget from GraphQL), cached the same way.
 pr_by={}
-for p in json.loads(sh(["gh","pr","list","--repo",REPO,"--state","open","--json","number,headRefName"]) or "[]"):
-    m=re.match(r'(?:feat|fix)/(\d+)-', p.get("headRefName",""))
+if fresh(PR_CACHE):
+    prs=json.loads(open(PR_CACHE).read())
+else:
+    r=run(["gh","api","repos/%s/pulls?state=open&per_page=100"%REPO,"--jq","[.[]|{number,head:.head.ref}]"])
+    if r.returncode==0 and r.stdout.strip():
+        open(PR_CACHE,"w").write(r.stdout); prs=json.loads(r.stdout)
+    elif os.path.exists(PR_CACHE): prs=json.loads(open(PR_CACHE).read())
+    else: prs=[]
+for p in prs:
+    m=re.match(r'(?:feat|fix)/(\d+)-', p.get("head","") or "")
     if m: pr_by[int(m.group(1))]="#%d"%p["number"]
-running=[]
-for lf in sorted(glob.glob(os.path.join(DDIR,"*.lock"))):
+
+# Active = live dispatch locks  UNION  board items in In Progress / In Review.
+# The union surfaces nested epic children (run inside the epic's session, so
+# they have no lock of their own) once their card reaches In Progress.
+locks={}
+for lf in glob.glob(os.path.join(DDIR,"*.lock")):
     try: n=int(os.path.basename(lf)[:-5])
     except ValueError: continue
     pid=open(lf).read().strip()
-    if not alive(pid): continue
-    up=sh(["ps","-o","etime=","-p",pid]).strip()
+    if alive(pid): locks[n]=pid
+active=set(locks) | {n for n,st in status_by.items() if st in ("In Progress","In Review")}
+
+running=[]
+for n in sorted(active):
+    up=run(["ps","-o","etime=","-p",locks[n]]).stdout.strip() if n in locks else ""
     added=removed=files=0; wt=wt_by.get(n)
     if wt:
-        for ln in sh(["git","-C",wt,"diff","--numstat","origin/main"]).splitlines():
+        for ln in run(["git","-C",wt,"diff","--numstat","origin/main"]).stdout.splitlines():
             p=ln.split("\t")
             if len(p)==3:
                 files+=1
                 try: added+=int(p[0]); removed+=int(p[1])
                 except ValueError: pass
-    act=""; logf=os.path.join(DDIR,"%d.log"%n)
-    if os.path.exists(logf):
-        for ln in reversed(open(logf, errors="replace").read().splitlines()):
-            ln=ln.strip()
-            if not ln: continue
-            try: e=json.loads(ln)
-            except Exception: continue
-            if e.get("type")=="assistant":
-                hit=False
-                for c in e.get("message",{}).get("content",[]):
-                    if c.get("type")=="tool_use":
-                        inp=c.get("input") or {}
-                        s=inp.get("command") or inp.get("file_path") or inp.get("description") or ""
-                        s=str(s).strip().splitlines()[0] if s else ""
-                        act=("%s: %s"%(c.get("name"),s)).strip(": "); hit=True; break
-                    if c.get("type")=="text" and c.get("text","").strip():
-                        act=c["text"].strip().replace("\n"," ")[:80]; hit=True; break
-                if hit: break
     running.append(dict(n=n, title=title_by.get(n,""), status=status_by.get(n) or "—",
                         up=up, added=added, removed=removed, files=files,
-                        pr=pr_by.get(n,"—"), activity=act or "…"))
+                        pr=pr_by.get(n,"—"), activity=last_activity(os.path.join(DDIR,"%d.log"%n)) or "…"))
 print(json.dumps(dict(running=running, board=dict(board), todo=todo, error=ERR)))
 PY
   exit 0

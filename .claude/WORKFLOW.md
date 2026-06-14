@@ -35,9 +35,24 @@ hardcodes a language or framework.
 
 The GitHub Project's Status field is the Kanban: **Backlog** (parked) →
 **Todo** (the human "go" signal) → **In Progress** → **In Review** →
-**Done**. The `/dispatch` controller picks up only cards in **Todo** and
-reconciles the rest from the issue/PR state above. Move a card to Todo to
-hand it to the dispatcher; leave it in Backlog to hold it.
+**Done**. `/dispatch` picks up only cards in **Todo**; move a card there to
+hand it off, leave it in Backlog to hold it.
+
+**Who owns each transition** (the skills own status, like Linear's
+integration used to — GitHub Projects' built-in workflows aren't enough on
+their own):
+
+- **→ In Progress** and **→ In Review**: the **skills**, via
+  `.claude/scripts/set-status.sh`. `/implement` sets In Progress on start
+  and In Review when it opens the PR; `/epic start` sets the epic card. Epic
+  children inherit it because `/epic next` runs `/implement`.
+- **→ Done**: GitHub's built-in **"Item closed → Done"** workflow (an issue
+  closes when its default-branch PR merges via `Closes #N`, or when `/epic`
+  closes a merged child explicitly).
+- **Backstop**: `/dispatch`'s reconcile re-derives status from truth each
+  tick (closed→Done, open PR→In Review, a live lock or a `feat/<n>-` branch
+  →In Progress) — a safety net for transitions a (headless) agent skipped,
+  not the primary mechanism.
 
 GitHub auto-closes an issue when a PR with `Closes #N` in its body merges
 **into the default branch**. For child PRs that merge into an epic
