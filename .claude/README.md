@@ -37,9 +37,10 @@ swaps that make it portable:
   (`/loop 5m /dispatch`) and steer by moving cards into Todo.
 - **`/inspect`** — read-only status of in-flight work. Aggregate
   (`/inspect`) or deep dive (`/inspect <n>`): live worktree diff +
-  streamed activity + board + PR. Mutates nothing; run on the main thread
-  or in a dedicated observer session. Dashboard it with `/loop 30s
-  /inspect`.
+  streamed activity + board + PR. Mutates nothing. For a continuous view,
+  `.claude/scripts/inspect.sh --watch` renders a pretty live dashboard
+  (Rust `tools/dash`) in a dedicated pane — refreshes in place, no model
+  cost.
 
 **Agents** (`.claude/agents/`): `architect` (plan/decompose), `coder`
 (implement, test-first), `qa` (write tests), `reviewer` (the review

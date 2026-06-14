@@ -54,10 +54,13 @@ crates/
   indexer/    # REST + WebSocket API the explorer reads
   util/       # dependency-free display helpers
 explorer/      # React/TS web UI
+tools/
+  dash/        # be-dash: pretty renderer for the dispatch dashboard
 ```
 
 New blockchain logic goes in `crates/`. The web UI goes in `explorer/`.
-Don't invent new top-level dirs without a reason.
+Dev tooling (not part of the chain) goes in `tools/`. Don't invent new
+top-level dirs without a reason.
 
 ## Architecture (the commonware DSMR flow)
 

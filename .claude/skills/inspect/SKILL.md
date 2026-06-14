@@ -46,15 +46,26 @@ can report but never disturb them. See `.claude/WORKFLOW.md`.
 3. Stay read-only. Never edit, never dispatch, never merge from here — for
    that, use `/dispatch`, `/implement`, or `/epic`.
 
-## Watch mode (live dashboard)
+## Watch mode (pretty live dashboard)
+
+For a continuous view, **don't** use `/loop /inspect` — that runs a full
+model turn every tick and its output isn't inline. Instead run the
+script's built-in watch mode in a dedicated terminal/tmux pane:
 
 ```
-/loop 30s /inspect
+.claude/scripts/inspect.sh --watch
 ```
 
-Self-paced (`/loop /inspect`) works too. Run it in a dedicated terminal/
-session as a dashboard while you (or the dispatcher loop) drive the work
-elsewhere — the two loops don't interfere because `/inspect` only reads.
+This builds the Rust renderer (`tools/dash`, `be-dash`) once and refreshes
+a styled dashboard in place every few seconds (`DISPATCH_WATCH_SECS`,
+default 6) — a bordered table of running implementers with color-coded
+status, board column chips, and the Todo queue. Ctrl-C to quit. No model
+cost; it only reads. If `cargo` isn't available it falls back to a
+plain-text refresh.
+
+Plumbing: `inspect.sh --json` emits the structured snapshot (running
+implementers + board counts + queue) that `be-dash` renders — useful on
+its own for any tooling.
 
 ## Notes
 
