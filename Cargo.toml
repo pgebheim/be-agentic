@@ -1,0 +1,21 @@
+[workspace]
+resolver = "2"
+members = ["crates/types"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# All commonware-* crates are pinned to the synchronized CalVer release.
+# See AGENTS.md. Member crates inherit these via `{ workspace = true }`.
+[workspace.dependencies]
+commonware-codec = "2026.5.0"
+commonware-cryptography = "2026.5.0"
+commonware-consensus = "2026.5.0"
+commonware-runtime = "2026.5.0"
+commonware-p2p = "2026.5.0"
+commonware-storage = "2026.5.0"
+
+[profile.release]
+lto = "thin"

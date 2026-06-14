@@ -1,0 +1,12 @@
+/target
+**/target
+Cargo.lock.bak
+.DS_Store
+
+# explorer (Node) — added when the explorer epic lands
+explorer/node_modules
+explorer/dist
+
+# local epic coordination state (integration-branch notes)
+.claude/epics/
+.claude/worktrees/
