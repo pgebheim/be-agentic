@@ -84,7 +84,17 @@ if [ "$ARG" = "--watch" ]; then
   bin="$ROOT/target/debug/be-dash"
   command -v cargo >/dev/null 2>&1 && ( cd "$ROOT" && cargo build -q -p be-dash 2>/dev/null )
   if [ -x "$bin" ]; then
-    while true; do clear; "$0" --json | "$bin"; sleep "$secs"; done
+    # Live, flicker-free: gather the frame first (old frame stays on screen),
+    # then home the cursor and overwrite in place — no clear/blank gap. The
+    # renderer's per-line \033[K + trailing \033[J erase stale content. Hide
+    # the cursor while running; restore it on exit.
+    printf '\033[2J\033[H\033[?25l'
+    trap 'printf "\033[?25h\n"' EXIT INT TERM
+    while true; do
+      frame="$( "$0" --json | "$bin" )"
+      printf '\033[H%s' "$frame"
+      sleep "$secs"
+    done
   else
     echo "be-dash unavailable (no cargo build) — plain-text refresh" >&2
     while true; do clear; "$0"; sleep "$secs"; done
