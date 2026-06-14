@@ -80,9 +80,14 @@ for p in prs:
 
 def labels(n): return {l["name"] for l in issues.get(n,{}).get("labels",[])}
 def deps(n):
+    # capture "#N" refs after a "Depends on" marker, whether inline
+    # ("Depends on: #5") or on following lines ("## Depends on\n#5"),
+    # stopping at the next blank line or markdown heading.
     body = issues.get(n,{}).get("body") or ""
-    m = re.search(r'depends on[:\s]*([^\n]*)', body, re.I)
-    return [int(x) for x in re.findall(r'#(\d+)', m.group(1))] if m else []
+    m = re.search(r'depends on', body, re.I)
+    if not m: return []
+    seg = re.split(r'\n\s*\n|\n#{1,6}\s', body[m.end():], 1)[0]
+    return [int(x) for x in re.findall(r'#(\d+)', seg)]
 def closed(n): return issues.get(n,{}).get("state","").lower()=="closed"
 
 for it in items:
@@ -130,13 +135,18 @@ while IFS=$'\t' read -r tag itemid num status lbls isclosed haspr depcsv; do
     if [ -n "$depcsv" ]; then
       IFS=',' read -ra ds <<<"$depcsv"
       for d in "${ds[@]}"; do
-        st="$(echo "$ISSUES_JSON" | python3 -c "import sys,json;print(next((i['state'] for i in json.load(sys.stdin) if i['number']==$d),'open'))")"
-        [ "${st,,}" = "closed" ] || { ready=0; break; }
+        st="$(echo "$ISSUES_JSON" | python3 -c "import sys,json;print(next((i['state'].lower() for i in json.load(sys.stdin) if i['number']==$d),'open'))")"
+        [ "$st" = "closed" ] || { ready=0; break; }
       done
     fi
     if [ "$ready" = 1 ]; then
       isepic=no; case ",$lbls," in *",epic,"*) isepic=yes;; esac
-      READY+=("$itemid|$num|$isepic")
+      if [ "$isepic" = yes ] && [ -n "$(git ls-remote --heads origin "epic/$num-*" 2>/dev/null)" ]; then
+        # someone already ran /epic start <n> by hand — don't double-dispatch
+        note "  skip #$num: integration branch already exists (started by hand?)"
+      else
+        READY+=("$itemid|$num|$isepic")
+      fi
     else
       note "  hold #$num: waiting on deps ($depcsv)"
     fi
