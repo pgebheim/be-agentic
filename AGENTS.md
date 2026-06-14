@@ -52,6 +52,7 @@ crates/
   chain/      # the Application: simplex Automaton + Reporter, engine wiring
   validator/  # full-node binary (consensus participant)
   indexer/    # REST + WebSocket API the explorer reads
+  util/       # dependency-free display helpers
 explorer/      # React/TS web UI
 ```
 
