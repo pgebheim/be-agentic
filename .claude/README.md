@@ -31,6 +31,10 @@ swaps that make it portable:
 - **`/implement`** — take one issue end-to-end: spec review → TDD
   (red→green) → pre-PR self-review → PR → review gate. Never auto-merges
   to the default branch.
+- **`/dispatch`** — autonomous backlog controller. Grabs cards from the
+  Project board's **Todo** column and launches headless implementers for
+  them, reconciling the Kanban from issue/PR state. Run it on a loop
+  (`/loop 5m /dispatch`) and steer by moving cards into Todo.
 
 **Agents** (`.claude/agents/`): `architect` (plan/decompose), `coder`
 (implement, test-first), `qa` (write tests), `reviewer` (the review
@@ -57,7 +61,19 @@ gate), `debugger` (root-cause).
 # or, for independent work:
 /sprint plan "<feature>"       → independent issues
    /implement 12  /implement 13  /implement 14   ← run in parallel
+# or, hands-off — let the board drive:
+DISPATCH_PERMS=bypassPermissions /loop 5m /dispatch
+   move a card into Todo        → the dispatcher grabs it next tick
 ```
+
+## Board as a queue (GitHub Project)
+
+The Project board is the backlog **and** the work queue. Columns:
+**Backlog** (parked) → **Todo** (the human "go" signal) → **In Progress**
+(implementer live) → **In Review** (PR open) → **Done** (merged/closed).
+`/dispatch` only picks up cards in **Todo**, and reconciles the other
+columns from issue/PR truth. Epics link their children as native GitHub
+**sub-issues**, so the board shows parent grouping and progress bars.
 
 ## Parallelism
 
