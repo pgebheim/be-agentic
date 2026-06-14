@@ -284,10 +284,15 @@ squash PR opens only on `clean`/`applied`. On `paused`, `finish` stops.
    ```
    The `Closes` lines close the epic and any still-open children when
    this merges to the default branch.
-4. **With `--merge`:** set auto-merge squash:
+4. **Move the epic card to In Review** (the skill owns this transition,
+   mirroring how `/implement` flips a ticket to In Review when its PR
+   opens): `.claude/scripts/set-status.sh <epic> "In Review"`. It returns
+   to **Done** automatically when the squash PR merges and closes #<epic>
+   (the GitHub "Item closed → Done" workflow).
+5. **With `--merge`:** set auto-merge squash:
    `gh pr merge <pr> --squash --auto --delete-branch`. Otherwise stop and
    hand the PR URL to the user.
-5. Suggest `/epic cleanup` once merged.
+6. Suggest `/epic cleanup` once merged.
 
 ## `cleanup`
 
