@@ -92,6 +92,17 @@ pub fn format_duration(secs: u64) -> String {
     parts.join(" ")
 }
 
+/// Summarize a transfer of `bytes` over `secs` seconds as a human-readable
+/// `"<size> in <duration>"` string, e.g. `humanize_throughput(1536, 90)` →
+/// `"1.5 KiB in 1m 30s"`.
+///
+/// Composes [`format_bytes`] and [`format_duration`] rather than
+/// re-implementing either, so the size and duration rendering stay in lock-
+/// step with those helpers.
+pub fn humanize_throughput(bytes: u64, secs: u64) -> String {
+    format!("{} in {}", format_bytes(bytes), format_duration(secs))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,5 +263,27 @@ mod tests {
         // With hours present, a zero-minute component is still shown.
         assert_eq!(format_duration(3600), "1h 0m 0s");
         assert_eq!(format_duration(90_000), "25h 0m 0s");
+    }
+
+    #[test]
+    fn throughput_composes_size_and_duration() {
+        assert_eq!(humanize_throughput(1536, 90), "1.5 KiB in 1m 30s");
+    }
+
+    #[test]
+    fn throughput_zero() {
+        assert_eq!(humanize_throughput(0, 0), "0 B in 0s");
+    }
+
+    #[test]
+    fn throughput_matches_its_components() {
+        // The composed form must equal "<format_bytes> in <format_duration>"
+        // for arbitrary inputs — proving it delegates rather than duplicates.
+        for (b, s) in [(0u64, 0u64), (2_097_152, 3661), (1023, 45)] {
+            assert_eq!(
+                humanize_throughput(b, s),
+                format!("{} in {}", format_bytes(b), format_duration(s))
+            );
+        }
     }
 }
