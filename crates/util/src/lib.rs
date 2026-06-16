@@ -40,6 +40,30 @@ pub fn to_hex(bytes: &[u8]) -> String {
     s
 }
 
+/// Render a byte count in binary (1024-based) units: `B`, `KiB`, `MiB`,
+/// `GiB`, `TiB`. Whole bytes are printed without a decimal (e.g. `512 B`);
+/// larger units get one decimal place (e.g. `1.5 KiB`, `1.0 MiB`).
+///
+/// The unit is the largest whose threshold `n` reaches, capped at `TiB` so
+/// very large counts stay readable rather than overflowing into unlabeled
+/// units.
+pub fn format_bytes(n: u64) -> String {
+    const UNITS: [&str; 4] = ["KiB", "MiB", "GiB", "TiB"];
+    if n < 1024 {
+        return format!("{n} B");
+    }
+    let mut value = n as f64 / 1024.0;
+    let mut unit = UNITS[0];
+    for next in &UNITS[1..] {
+        if value < 1024.0 {
+            break;
+        }
+        value /= 1024.0;
+        unit = next;
+    }
+    format!("{value:.1} {unit}")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,5 +168,34 @@ mod tests {
         assert!(is_hex(&to_hex(&[
             0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef
         ])));
+    }
+
+    #[test]
+    fn bytes_zero() {
+        assert_eq!(format_bytes(0), "0 B");
+    }
+
+    #[test]
+    fn bytes_under_one_kib_stay_in_bytes() {
+        assert_eq!(format_bytes(512), "512 B");
+        assert_eq!(format_bytes(1023), "1023 B");
+    }
+
+    #[test]
+    fn bytes_kib_one_decimal() {
+        assert_eq!(format_bytes(1536), "1.5 KiB");
+    }
+
+    #[test]
+    fn bytes_mib_one_decimal() {
+        assert_eq!(format_bytes(1_048_576), "1.0 MiB");
+    }
+
+    #[test]
+    fn bytes_caps_at_tib() {
+        // Beyond TiB the unit stays TiB rather than rolling into an
+        // unlabeled larger unit.
+        assert_eq!(format_bytes(1024u64.pow(4)), "1.0 TiB");
+        assert_eq!(format_bytes(1024u64.pow(5)), "1024.0 TiB");
     }
 }
