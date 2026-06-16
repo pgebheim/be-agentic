@@ -64,6 +64,34 @@ pub fn format_bytes(n: u64) -> String {
     format!("{value:.1} {unit}")
 }
 
+/// Render a duration in seconds as a compact `"1h 2m 3s"` string, omitting
+/// any leading zero components. A zero duration renders as `"0s"`.
+///
+/// Only hours, minutes, and seconds are produced; durations spanning days
+/// roll up into the hours component (e.g. `90000` → `"25h 0m 0s"`).
+pub fn format_duration(secs: u64) -> String {
+    let hours = secs / 3600;
+    let minutes = (secs % 3600) / 60;
+    let seconds = secs % 60;
+
+    let mut parts: Vec<String> = Vec::new();
+    if hours > 0 {
+        parts.push(format!("{hours}h"));
+    }
+    // Once an hours component is shown, the minutes component is kept even
+    // when zero so the form reads as a contiguous `h m s` block.
+    if minutes > 0 || hours > 0 {
+        parts.push(format!("{minutes}m"));
+    }
+    // Seconds are shown when non-zero, when no larger component exists (so a
+    // sub-minute duration still renders), or whenever hours are present (so
+    // an `h m s` block stays contiguous rather than ending at `1h 0m`).
+    if seconds > 0 || hours > 0 || parts.is_empty() {
+        parts.push(format!("{seconds}s"));
+    }
+    parts.join(" ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -197,5 +225,32 @@ mod tests {
         // unlabeled larger unit.
         assert_eq!(format_bytes(1024u64.pow(4)), "1.0 TiB");
         assert_eq!(format_bytes(1024u64.pow(5)), "1024.0 TiB");
+    }
+
+    #[test]
+    fn duration_zero() {
+        assert_eq!(format_duration(0), "0s");
+    }
+
+    #[test]
+    fn duration_seconds_only() {
+        assert_eq!(format_duration(45), "45s");
+    }
+
+    #[test]
+    fn duration_minutes_and_seconds() {
+        assert_eq!(format_duration(90), "1m 30s");
+    }
+
+    #[test]
+    fn duration_full_hms() {
+        assert_eq!(format_duration(3661), "1h 1m 1s");
+    }
+
+    #[test]
+    fn duration_hours_keep_zero_minutes() {
+        // With hours present, a zero-minute component is still shown.
+        assert_eq!(format_duration(3600), "1h 0m 0s");
+        assert_eq!(format_duration(90_000), "25h 0m 0s");
     }
 }
