@@ -53,19 +53,29 @@ pub fn format_bytes(n: u64) -> String {
         return format!("{n} B");
     }
     let mut value = n as f64 / 1024.0;
-    let mut unit = UNITS[0];
-    for next in &UNITS[1..] {
+    let mut unit_idx = 0usize;
+    for i in 1..4 {
         if value < 1024.0 {
             break;
         }
         value /= 1024.0;
-        unit = next;
+        unit_idx = i;
     }
-    format!("{value:.1} {unit}")
+    // `{:.1}` rounds half-up, so a value in [1023.95, 1024.0) would render
+    // as "1024.0" in the current unit.  Promote one step to avoid that, but
+    // only when we are not already at TiB (index 3).
+    if unit_idx < 3 && format!("{value:.1}") == "1024.0" {
+        value /= 1024.0;
+        unit_idx += 1;
+    }
+    format!("{value:.1} {}", UNITS[unit_idx])
 }
 
-/// Render a duration in seconds as a compact `"1h 2m 3s"` string, omitting
-/// any leading zero components. A zero duration renders as `"0s"`.
+/// Render a duration in seconds as a compact `"1h 2m 3s"` string.
+/// Leading zero components are omitted; when no hours component is present,
+/// a trailing zero-seconds component is also omitted (e.g. `60` → `"1m"`).
+/// When hours are present the full `h m s` block is always shown
+/// (e.g. `3660` → `"1h 1m 0s"`). A zero duration renders as `"0s"`.
 ///
 /// Only hours, minutes, and seconds are produced; durations spanning days
 /// roll up into the hours component (e.g. `90000` → `"25h 0m 0s"`).
@@ -285,5 +295,31 @@ mod tests {
                 format!("{} in {}", format_bytes(b), format_duration(s))
             );
         }
+    }
+
+    #[test]
+    fn bytes_near_mib_boundary_promotes_to_mib() {
+        // 1_048_575 = 1 MiB - 1 byte; {:.1} would render "1024.0 KiB"
+        // without promotion — verify we get "1.0 MiB" instead.
+        assert_eq!(format_bytes(1_048_575), "1.0 MiB");
+    }
+
+    #[test]
+    fn bytes_near_gib_boundary_promotes_to_gib() {
+        // 1_073_741_823 = 1 GiB - 1 byte; same rounding edge at MiB→GiB.
+        assert_eq!(format_bytes(1_073_741_823), "1.0 GiB");
+    }
+
+    #[test]
+    fn bytes_u64_max_stays_in_tib_and_does_not_panic() {
+        let s = format_bytes(u64::MAX);
+        assert!(s.ends_with(" TiB"), "expected TiB suffix, got: {s}");
+    }
+
+    #[test]
+    fn duration_minutes_only_omits_trailing_seconds() {
+        // Exactly 60 seconds: hours=0, minutes=1, seconds=0.
+        // No hours component, so the trailing 0s is suppressed → "1m".
+        assert_eq!(format_duration(60), "1m");
     }
 }
