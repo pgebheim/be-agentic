@@ -13,3 +13,6 @@ explorer/dist
 
 # dispatcher runtime state (per-ticket logs + pid locks)
 .claude/dispatch/
+
+# Per-repo board location written by .claude/setup.sh (not committed)
+.claude/config.sh

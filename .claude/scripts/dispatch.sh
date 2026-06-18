@@ -16,6 +16,13 @@
 # The human controls readiness: a card only gets picked up once it's in the
 # **Todo** column. Park things in **Backlog** until you want them built.
 #
+# Load per-repo board config (written by .claude/setup.sh) so this workflow
+# points at YOUR GitHub account/repo/Project. Env vars already set win; the
+# hardcoded defaults below are only the last-resort fallback. See
+# .claude/config.sh.example.
+__cfg_root="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$__cfg_root" ] && [ -f "$__cfg_root/.claude/config.sh" ] && . "$__cfg_root/.claude/config.sh"
+
 # ---- config (override via env) ----------------------------------------
 OWNER="${DISPATCH_OWNER:-pgebheim}"
 REPO="${DISPATCH_REPO:-pgebheim/be-agentic}"
@@ -37,9 +44,18 @@ set -uo pipefail
 ROOT="$(git rev-parse --show-toplevel)"
 DDIR="$ROOT/.claude/dispatch"
 mkdir -p "$DDIR"
-DRY=0; [ "${1:-}" = "--dry-run" ] && DRY=1
+# --plan-json: read-only mode. Reconciles NOTHING and launches NOTHING; it
+# computes the same plan as a tick and emits it as a single JSON object on
+# stdout (human notes go to stderr). This is the decision source consumed by
+# the `dispatch-drain` workflow, which owns mutation + (in-process) launching.
+DRY=0; JSON=0
+case "${1:-}" in
+  --dry-run)   DRY=1 ;;
+  --plan-json) JSON=1; DRY=1 ;;
+esac
 
-note() { printf '%s\n' "$*"; }
+# In --plan-json mode keep stdout pure JSON by routing notes to stderr.
+note() { if [ "$JSON" = 1 ]; then printf '%s\n' "$*" >&2; else printf '%s\n' "$*"; fi; }
 
 # --- discover Status field + option ids (resilient to id changes) -------
 read -r FIELD_ID OPT_JSON < <(
@@ -100,6 +116,7 @@ PY
 
 # --- reconcile + collect ready -----------------------------------------
 declare -a READY
+declare -a J_RECON J_READY J_HOLD   # JSON records (used only in --plan-json)
 running=0
 note "── dispatch tick ($([ $DRY = 1 ] && echo DRY-RUN || echo live)) ── repo $REPO project #$PROJECT"
 
@@ -129,6 +146,7 @@ while IFS=$'\t' read -r tag itemid num status lbls isclosed haspr depcsv; do
     if [ "$cur" != "$cs" ]; then
       [ $DRY = 0 ] && setstatus "$itemid" "$want"
       note "  reconcile #$num: $cur -> $cs"
+      J_RECON+=("{\"num\":$num,\"from\":\"$cur\",\"to\":\"$cs\"}")
     fi
     # clean dead locks
     if [ "$islive" = 0 ] && [ -f "$DDIR/$num.lock" ]; then rm -f "$DDIR/$num.lock"; fi
@@ -154,12 +172,24 @@ while IFS=$'\t' read -r tag itemid num status lbls isclosed haspr depcsv; do
         note "  skip #$num: integration branch already exists (started by hand?)"
       else
         READY+=("$itemid|$num|$isepic")
+        J_READY+=("{\"num\":$num,\"itemid\":\"$itemid\",\"epic\":$([ "$isepic" = yes ] && echo true || echo false)}")
       fi
     else
       note "  hold #$num: waiting on deps ($depcsv)"
+      J_HOLD+=("{\"num\":$num,\"deps\":\"$depcsv\"}")
     fi
   fi
 done <<<"$PLAN"
+
+# --- read-only plan output (consumed by the dispatch-drain workflow) ----
+if [ "$JSON" = 1 ]; then
+  jr="$(IFS=,; echo "${J_RECON[*]:-}")"
+  jy="$(IFS=,; echo "${J_READY[*]:-}")"
+  jh="$(IFS=,; echo "${J_HOLD[*]:-}")"
+  printf '{"running":%d,"cap":%d,"reconcile":[%s],"ready":[%s],"holds":[%s]}\n' \
+    "$running" "$MAX_CONCURRENT" "$jr" "$jy" "$jh"
+  exit 0
+fi
 
 # --- dispatch up to the concurrency cap --------------------------------
 note "  running: $running / cap $MAX_CONCURRENT   ready: ${#READY[@]}"

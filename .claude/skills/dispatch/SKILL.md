@@ -93,6 +93,27 @@ launch step (it still reconciles the board live).
    if `DISPATCH_PERMS` was unset — remind the user how to enable launching.
 3. If invoked from `/loop`, keep the report to a few lines.
 
+## Alternative: the `dispatch-drain` workflow (one supervised run)
+
+The poll-loop above is the standing, fire-and-forget queue. For the other
+mode — *"drain everything ready right now and watch it finish"* — there's a
+dynamic workflow at `.claude/workflows/dispatch-drain.js`. Instead of
+launching detached `claude` processes, it runs each ready card as an
+in-process, worktree-isolated implementer **agent**, looping until the queue
+is dry (so cards whose `Depends on:` issues just closed get picked up in a
+later round). It's a single bounded run — not a replacement for the loop.
+
+It reads its decisions from the same engine via the read-only
+`dispatch.sh --plan-json` mode (emits the plan as JSON, mutates nothing).
+You don't run it from a shell — ask Claude to *"run the dispatch-drain
+workflow"* and it invokes the `Workflow` tool; watch progress with
+`/workflows`. Args (pass as JSON): `dryRun` (compute + report, launch
+nothing — diff this against `dispatch.sh --dry-run`), `max` (implementers
+per round, default 2), `only` (restrict to specific issue numbers),
+`repoDir` (absolute checkout path to operate in; needed when the script
+isn't yet on the checkout the workflow's agents run from). The same human
+gates apply: Todo = go, never auto-merge, epics stop before `finish`.
+
 ## Configuration (env vars)
 
 - `DISPATCH_PERMS` — permission mode for launched implementers. **Unset =

@@ -12,6 +12,10 @@
 # read-only observer session). Loop it for a live dashboard:
 #   /loop 30s /inspect
 #
+# Per-repo board config (written by .claude/setup.sh); env wins. See
+# .claude/config.sh.example.
+__cfg_root="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$__cfg_root" ] && [ -f "$__cfg_root/.claude/config.sh" ] && . "$__cfg_root/.claude/config.sh"
 OWNER="${DISPATCH_OWNER:-pgebheim}"
 REPO="${DISPATCH_REPO:-pgebheim/be-agentic}"
 PROJECT="${DISPATCH_PROJECT:-1}"

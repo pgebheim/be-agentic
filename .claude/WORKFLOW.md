@@ -12,6 +12,13 @@ dependencies. To drop this into another repo, copy `.claude/` and edit
 `AGENTS.md` (the project/stack conventions) — nothing in the skills
 hardcodes a language or framework.
 
+To stand up the GitHub side for *your* account — a Project (v2) board with
+the five Status columns below, the labels, and a `.claude/config.sh`
+pointing every skill at your board — run **`.claude/setup.sh`** (see the
+README quickstart). The board location lives in `.claude/config.sh`
+(git-ignored, written by `setup.sh`); any `DISPATCH_OWNER` / `DISPATCH_REPO`
+/ `DISPATCH_PROJECT` env var you export overrides it.
+
 ## Issue model (GitHub Issues as the board)
 
 | Concept | How it's represented |

@@ -20,6 +20,10 @@ swaps that make it portable:
 
 **Skills** (`/name`, in `.claude/skills/`):
 
+- **`/tutorial`** — interactive, hands-on walkthrough of this whole
+  workflow for newcomers. Detects where you are from real board/branch
+  state, teaches one segment at a time (setup → ticket → epic → run →
+  close), and verifies each checkpoint. Written companion: `TUTORIAL.md`.
 - **`/spec`** — write/refine `specs/prd.md`, the project goal everything
   decomposes from.
 - **`/ticket`** — CRUD on the GitHub-Issues board (`init` creates labels).

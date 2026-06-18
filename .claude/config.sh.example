@@ -1,0 +1,20 @@
+# .claude/config.sh — per-repo board location for the multi-agent workflow.
+#
+# Copy this file to `.claude/config.sh` (or just run `.claude/setup.sh`, which
+# writes it for you) and point it at YOUR GitHub account, repo, and Project
+# board. The dispatch scripts (dispatch.sh / set-status.sh / inspect.sh) source
+# `.claude/config.sh` if it exists. It is git-ignored, so your local board
+# location is never committed.
+#
+# Anything already exported in your environment takes precedence — the `:=`
+# form below only fills in values that are unset — so a one-off override still
+# works:  DISPATCH_PROJECT=5 /dispatch
+#
+# Find your Project number in its URL:
+#   https://github.com/users/<you>/projects/<N>   ->   DISPATCH_PROJECT=<N>
+
+: "${DISPATCH_OWNER:=your-github-username}"
+: "${DISPATCH_REPO:=your-github-username/your-repo}"
+: "${DISPATCH_PROJECT:=1}"
+
+export DISPATCH_OWNER DISPATCH_REPO DISPATCH_PROJECT
