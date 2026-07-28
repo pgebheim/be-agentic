@@ -8,7 +8,7 @@ allowed-tools: [Bash, Read, Write, Edit]
 # Project Spec
 
 Produce and maintain `specs/prd.md` — the single product-context document
-that `architect`, `/sprint plan`, and `/epic plan` all read before
+that `architect`, `/rig-sprint plan`, and `/rig-epic plan` all read before
 decomposing work. A good spec is what makes the downstream tickets
 coherent instead of a pile of disconnected tasks.
 
@@ -20,8 +20,8 @@ coherent instead of a pile of disconnected tasks.
 
 Read `specs/prd.md` and report: the stated goal, the feature list and
 which features map to existing epics/issues (`gh issue list --label epic`),
-and what's not yet decomposed. Recommend the next step (`/epic plan` or
-`/sprint plan` for an undecomposed feature). Don't modify anything.
+and what's not yet decomposed. Recommend the next step (`/rig-epic plan` or
+`/rig-sprint plan` for an undecomposed feature). Don't modify anything.
 
 ## Writing the spec (a goal was given, or no spec exists yet)
 
@@ -42,11 +42,11 @@ and what's not yet decomposed. Recommend the next step (`/epic plan` or
    - **Features** — the decomposable units of work, each a few lines:
      name, what it delivers, and a first-cut **shape tag**:
      - `[epic]` — children interleave; one's runtime contract depends on
-       another being partially built (use `/epic plan`).
+       another being partially built (use `/rig-epic plan`).
      - `[sprint]` — independent; each lands on the default branch on its
-       own (use `/sprint plan`).
-     This tag is a hint, not a contract — `/epic plan` and `/sprint plan`
-     re-check shape before committing.
+       own (use `/rig-sprint plan`).
+     This tag is a hint, not a contract — `/rig-epic plan` and
+     `/rig-sprint plan` re-check shape before committing.
    - **Open questions / risks** — what's uncertain, what could blow up.
    - **Milestones** (optional) — a suggested order to build the features.
 
@@ -63,11 +63,11 @@ and what's not yet decomposed. Recommend the next step (`/epic plan` or
 
    | Feature | Shape | Next step |
    |---|---|---|
-   | … | epic / sprint | `/epic plan "<feature>"` |
+   | … | epic / sprint | `/rig-epic plan "<feature>"` |
 
-   Tell the user: pick a feature and run `/epic plan` or `/sprint plan`
-   to turn it into GitHub issues. Don't auto-create issues from here —
-   the spec is the plan; decomposition is a deliberate next step.
+   Tell the user: pick a feature and run `/rig-epic plan` or `/rig-sprint
+   plan` to turn it into GitHub issues. Don't auto-create issues from here
+   — the spec is the plan; decomposition is a deliberate next step.
 
 ## `refine`
 

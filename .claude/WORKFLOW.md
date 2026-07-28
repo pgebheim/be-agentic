@@ -1,29 +1,61 @@
 # Multi-Agent Workflow — Conventions
 
-This file is the single source of truth for the portable agent workflow.
-Skills (`/spec`, `/ticket`, `/sprint`, `/epic`, `/implement`) and agents
-(`architect`, `coder`, `qa`, `reviewer`, `debugger`) all cite it so the
-contract is defined once.
+This file is the single source of truth for the agent workflow, which is
+now built on [**rig**](https://github.com/agent-rig/rig) — a portable kit of
+config-driven skills. The skills (`/rig-issue`, `/rig-sprint`, `/rig-epic`,
+`/rig-task`, `/rig-review`, `/rig-debug`, `/rig-spike`, `/rig-tidy`,
+`/rig-worktree`) and agents (`architect`, `coder`, `qa`, `reviewer`,
+`debugger`) all cite it so the contract is defined once.
 
-The whole suite is **backend-portable**: it tracks work in **GitHub
-Issues + PRs** via the `gh` CLI and runs a **local review gate** instead
-of any hosted review bot. There are no Linear, Codex, or stack-specific
-dependencies. To drop this into another repo, copy `.claude/` and edit
-`AGENTS.md` (the project/stack conventions) — nothing in the skills
-hardcodes a language or framework.
+**`.rig/config.json`** is the machine-readable profile every rig skill reads
+before doing anything project-specific — tracker, branch, test-command, and
+agent-name bindings. `AGENTS.md` remains the human-facing stack doc (language,
+workspace layout, architecture); `.rig/config.json` is what the skills
+actually parse. Edit both together when a convention changes.
 
-## Issue model (GitHub Issues as the board)
+## Issue model (GitHub Issues as the tracker)
+
+`tracker.provider: "github"` in `.rig/config.json`. Tickets are plain GitHub
+issues — rig's tracker binding has no native sub-issue or Kanban-column
+concept, so the board mechanics below are this repo's own layer on top, not
+part of rig itself.
 
 | Concept | How it's represented |
 |---|---|
 | **Ticket** | A GitHub issue. |
-| **Epic** | An issue labeled `epic` whose body holds a task list of its children: `- [ ] #N short title`. GitHub renders child-completion progress automatically. |
-| **Child of an epic** | A normal issue labeled `feature`, linked to the parent as a native GitHub **sub-issue** (so the Project board groups by parent and shows progress), with `Part of #<epic>` in its body as the human-readable backup. |
+| **Epic** | An issue labeled `epic`. `/rig-epic` tracks its children in a local state file **`.rig/epics/<integration-branch>.json`** (not native GitHub sub-issues — see "Epic state" below), and mirrors `Part of #<epic>` into each child's body as the human-readable backup. |
 | **Sprint ticket** | An independent issue labeled `sprint` (no parent, lands on the default branch on its own). |
-| **Dependency** | A body line `Depends on: #3, #4`. Skills parse this to order work. (Portable and human-visible — we don't rely on GraphQL-only "blocked by".) |
+| **Dependency** | A body line `Blocked by: #3, #4` — this is rig's convention (`/rig-sprint` and `/rig-epic` write and read this phrase). `dispatch.sh` also still recognizes the older `Depends on: #N` phrasing from tickets created before this migration. |
 | **Priority** | A label: `p1` (urgent) … `p4` (low). |
 
-### Status mapping (issue state, no custom workflow needed)
+**Labels are not auto-applied by rig.** `/rig-epic plan` and `/rig-sprint
+plan` don't stamp `epic`/`sprint` labels on the items they create — add them
+by hand (`gh issue edit <n> --add-label epic|sprint`) right after planning,
+or `/dispatch` has nothing to pick up. See `.claude/label-mapping.md`.
+
+### Epic state (replaces the old `.claude/epics/*.md` + sub-issues model)
+
+Each active epic lives in **`.rig/epics/<integration-branch>.json`** (gitignored
+— transient coordination state, not project memory):
+
+```json
+{
+  "parent": "42",
+  "parentTitle": "…",
+  "integrationBranch": "42-<slug>",
+  "whyEpic": "which children interleave and why",
+  "children": [
+    { "id": "43", "title": "…", "blockedBy": [], "branch": null, "status": "todo|merged" }
+  ]
+}
+```
+
+Integration branch naming is `<parent-slug>-<title-slug>` (e.g. `42-agent-as-definition`)
+— note this has **no `epic/` prefix**, unlike this repo's pre-rig convention.
+Old `.claude/epics/*.md` files (e.g. `epic-35.md`) are historical artifacts
+from before this migration; new epics use the JSON state file exclusively.
+
+### Status mapping (issue state + Project board, no custom workflow needed)
 
 - **Backlog / Todo** → issue open, unassigned.
 - **In progress** → issue open, assigned, `in-progress` label, an open
@@ -35,93 +67,113 @@ hardcodes a language or framework.
 
 The GitHub Project's Status field is the Kanban: **Backlog** (parked) →
 **Todo** (the human "go" signal) → **In Progress** → **In Review** →
-**Done**. `/dispatch` picks up only cards in **Todo**; move a card there to
-hand it off, leave it in Backlog to hold it.
+**Done**. `/dispatch` picks up only cards in **Todo**, and reconciles the
+other columns from issue/PR truth (branch exists → In Progress; open PR →
+In Review; closed → Done) — this reconciliation is **independent of** any
+explicit status call, so it keeps working even though rig's skills don't
+call `set-status.sh` themselves.
 
-**Who owns each transition** (the skills own status, like Linear's
-integration used to — GitHub Projects' built-in workflows aren't enough on
-their own):
+**Who owns each transition:**
 
-- **→ In Progress** and **→ In Review**: the **skills**, via
-  `.claude/scripts/set-status.sh`. `/implement` sets In Progress on start
-  and In Review when it opens the PR; `/epic start` sets the epic card. Epic
-  children inherit it because `/epic next` runs `/implement`.
+- **→ In Progress** and **→ In Review**: rig's skills set their own item's
+  tracker state adaptively where `.rig/config.json`'s `tracker.githubIntegration`
+  is `false` (this repo's setting) — `/rig-task` Step 1 / Step 5, `/rig-epic
+  start` / `next`. They move the tracker's open/closed + label state, not this
+  repo's Project-board Status field directly.
 - **→ Done**: GitHub's built-in **"Item closed → Done"** workflow (an issue
-  closes when its default-branch PR merges via `Closes #N`, or when `/epic`
-  closes a merged child explicitly).
-- **Backstop**: `/dispatch`'s reconcile re-derives status from truth each
-  tick (closed→Done, open PR→In Review, a live lock or a `feat/<n>-` branch
-  →In Progress) — a safety net for transitions a (headless) agent skipped,
-  not the primary mechanism.
+  closes when its default-branch PR merges via `Closes #N`).
+- **Board Status field specifically**: `/dispatch`'s reconcile-from-truth
+  tick is the only thing that writes the Project's Status field in this repo
+  today — a bash script rather than a skill. It's currently a bridge (see
+  "Autonomous execution" below), not a backstop for a primary mechanism,
+  since rig's skills don't call `set-status.sh`.
 
-GitHub auto-closes an issue when a PR with `Closes #N` in its body merges
-**into the default branch**. For child PRs that merge into an epic
-**integration branch** (not the default branch), the auto-close does NOT
-fire — the `/epic` skill closes the child issue explicitly with
-`gh issue close` when the child merges into the integration branch, and
-the final squash-to-`main` PR carries the `Closes #<epic>` line.
+### Labels (see `.claude/label-mapping.md`)
 
-### Labels (created once by `/ticket init`)
-
-`epic`, `feature`, `sprint`, `in-progress`, `p1`, `p2`, `p3`, `p4`.
+`epic`, `feature`, `bug`, `chore`, `sprint`, `in-progress`, `p1`, `p2`, `p3`, `p4`.
 
 ## Branch & PR conventions
 
-- **Feature branch:** `feat/<issue>-<slug>` or `fix/<issue>-<slug>`
-  (e.g. `feat/12-block-codec`). The issue number is in the branch name so
-  tooling and humans can trace it.
-- **Integration branch (epics only):** `epic/<issue>-<slug>`
-  (e.g. `epic/4-consensus-core`). Child PRs target this branch; it
-  squashes to the default branch as one PR at the end.
+`.rig/config.json`'s `vcs.branchConvention` is **`feat/{ticket}-{slug}`**
+(deliberately kept close to this repo's pre-rig convention, not rig's own
+default `{user}/{ticket}-{slug}`) so `dispatch.sh`/`inspect.sh`'s
+`(feat|fix)/<n>-` branch matching keeps working.
+
+- **Feature branch:** `feat/<issue>-<slug>` (e.g. `feat/12-block-codec`).
+  The issue number is in the branch name so tooling and humans can trace it.
+- **Integration branch (epics only):** `<parent-slug>-<title-slug>`
+  (rig's convention — e.g. `42-consensus-core`, no `epic/` prefix). Child PRs
+  target this branch; it squashes to the default branch as one PR at the end.
 - **PR title:** `type(#N): <summary>` — e.g. `feat(#12): block codec`.
-  Conventional-commit type prefix; issue number visible in the PR list.
-- **PR body** must contain:
-  - A summary of what changed.
-  - `Closes #N` (default-branch PRs) so the issue auto-closes on merge.
-    For child PRs into an integration branch, write `Part of #N` instead
-    and let `/epic` close the child explicitly.
-  - A short test plan.
-- **Never auto-merge to the default branch.** `/implement` opens PRs and
-  stops. Auto-merge into an *integration* branch is `/epic next`'s
-  decision, gated on a clean review.
+- **PR body** must contain a summary, `Closes #N` (default-branch PRs) or
+  `Part of #N` (child PRs into an integration branch), and a test plan.
+- **Never auto-merge to the default branch** by default. `/rig-task` and
+  `/rig-sprint` open PRs and stop unless `--auto-merge` is explicitly passed
+  (only `/rig-epic next` uses it, to land children on the *integration*
+  branch — never the trunk).
 
-## The review gate (replaces any hosted review bot)
+## The review gate
 
-Every PR passes a **local review gate** before it's considered done.
-There is no external bot; the gate is the `reviewer` agent walking
-`.claude/review-patterns.md` against the diff, plus the project's test
-and lint commands. Outcomes are reported as one of:
+`/rig-review find` (read-only) walks `.claude/review-patterns.md` — this
+repo's existing P0–P3 catalog, still referenced via `.rig/config.json`'s
+`review.patternsFile` — against a diff with a fresh-context `reviewer` agent,
+twice (a second adversarial pass). `/rig-review fix` drives a `coder` agent
+over the findings until clean (`review.bot: "none"` in this repo, so `fix`
+always runs the local loop, never polls a hosted bot). `/rig-task` Step 4.5
+runs `find` then `fix --source local` before opening a PR; `/rig-epic review`
+runs the same two lenses again against the *combined* diff before `finish`.
 
-- `clean` — tests pass, lint clean, reviewer found no P0/P1.
-- `actionable` — reviewer found P0/P1 findings; coder must address them.
-- `failed` — tests or build broke and couldn't be made green.
+Outcomes: `clean` (merge-green), `actionable` (findings left, human reviews),
+`unresolved`/`timeout` (stops for a human). Same three-way split as before,
+just produced by `/rig-review` instead of an inline step.
 
-`/implement` runs this gate (Step 4.5 self-review + Step 6 review loop)
-before handing back. `/epic next` only auto-merges a child into the
-integration branch when the gate returned `clean`.
+## Project commands (read from AGENTS.md, mirrored into .rig/config.json)
 
-If the user has a hosted reviewer they like (e.g. a GitHub review bot or
-the `/code-review` skill), it composes on top — but the suite never
-depends on one being present.
+Skills and agents never hardcode a build/test command. `AGENTS.md` states,
+and `.rig/config.json`'s `test.command` mirrors:
 
-## Project commands (read from AGENTS.md)
-
-Skills and agents never hardcode a build/test command. They read
-`AGENTS.md` (and `README.md`) for the project's:
-
-- **test command** (this repo: `cargo test`),
-- **lint/format command** (this repo: `cargo clippy --all-targets -- -D warnings`
-  and `cargo fmt --all --check`),
-- **build command** (this repo: `cargo build`),
+- **test command:** `cargo test`
+- **lint/format command:** `cargo clippy --all-targets -- -D warnings` and
+  `cargo fmt --all --check`
+- **build command:** `cargo build`
 - stack conventions and where new code lives.
 
-When porting to another repo, those lines in `AGENTS.md` are the only
-stack-specific edit required.
+When either changes, update both files together.
 
-## Worktrees (parallelism without collisions)
+## Agents
 
-`/implement` runs each ticket in an isolated git worktree under
-`.claude/worktrees/<slug>` so multiple agents can build different
-features at once without touching each other's tree or the user's
-working copy. Whichever PR lands second rebases on the updated base.
-This is what makes the "run features in parallel" demo safe.
+Unchanged from before this migration: `architect`, `coder`, `qa`, `reviewer`,
+`debugger` (`.claude/agents/*.md`) — kept as-is rather than replaced by
+rig's own `rig-architect`/`rig-coder`/etc. personas, since they're already
+tuned to this repo's stack and conventions. `.rig/config.json`'s `agents`
+block maps rig's canonical role names back onto them, so every rig skill
+resolves `agents.architect` → `architect`, etc., with no change to the
+personas themselves.
+
+## Worktrees
+
+`/rig-worktree` owns the isolated-checkout lifecycle (`.claude/scripts/
+setup-worktree.sh` / `remove-worktree.sh`) under `.claude/rig-worktrees/`
+(rig's convention, distinct from the pre-migration `.claude/worktrees/` still
+used by `/dispatch`'s headless implementers and manual sessions — both exist
+side by side; `/rig-task`, `/rig-epic`, `/rig-spike`, and `/rig-tidy` use the
+new path). `/rig-task` and `/rig-epic` never inline `git worktree add` — they
+delegate, so fetch-before-branch, env-symlinking, and per-worktree `cargo
+fetch` live in one place.
+
+## Autonomous execution — current state and where it's going
+
+`/dispatch` (`.claude/scripts/dispatch.sh`) and `/inspect`
+(`.claude/scripts/inspect.sh`) are this repo's own bash-based autonomous
+layer — polling the Project board's Todo column and launching headless
+`/rig-task`/`/rig-epic` sessions, or observing them read-only. Rig itself has
+no Kanban-polling concept, so these two skills predate rig and remain
+project-specific; they were updated (branch convention, dependency-phrase
+regex) to keep working against the new rig-based skills, not replaced by
+them.
+
+The intended long-term replacement is a **Smithers durable workflow**,
+vendored (draft, unwired) under `smithers/` — see `smithers/README.md`. Once
+upstream `rig-crank.tsx` (the board-operation workflow, in development) lands,
+it becomes the new board-polling engine and `/dispatch`/`/inspect` retire in
+favor of `smithers ui <runId>`.

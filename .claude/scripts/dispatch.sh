@@ -3,9 +3,9 @@
 #
 # Reconciles the GitHub Project board from issue/PR truth, then grabs any
 # card in the **Todo** column whose dependencies are met and launches a
-# headless implementer for it (a sprint ticket -> `/implement <n>`, an epic
-# -> start+run). Inspect progress on the Kanban (cards move Todo -> In
-# Progress -> In Review -> Done), the per-ticket logs, and the PRs.
+# headless implementer for it (a sprint ticket -> `/rig-task <n>`, an epic
+# -> `/rig-epic` start+run). Inspect progress on the Kanban (cards move Todo
+# -> In Progress -> In Review -> Done), the per-ticket logs, and the PRs.
 #
 # This is the engine behind the `/dispatch` skill. Run it on a loop:
 #     /loop 5m /dispatch
@@ -80,11 +80,12 @@ for p in prs:
 
 def labels(n): return {l["name"] for l in issues.get(n,{}).get("labels",[])}
 def deps(n):
-    # capture "#N" refs after a "Depends on" marker, whether inline
-    # ("Depends on: #5") or on following lines ("## Depends on\n#5"),
-    # stopping at the next blank line or markdown heading.
+    # capture "#N" refs after a "Depends on"/"Blocked by" marker (rig-sprint
+    # and rig-epic write "Blocked by"; older tickets may say "Depends on"),
+    # whether inline ("Blocked by: #5") or on following lines
+    # ("## Blocked by\n#5"), stopping at the next blank line or heading.
     body = issues.get(n,{}).get("body") or ""
-    m = re.search(r'depends on', body, re.I)
+    m = re.search(r'depends on|blocked by', body, re.I)
     if not m: return []
     seg = re.split(r'\n\s*\n|\n#{1,6}\s', body[m.end():], 1)[0]
     return [int(x) for x in re.findall(r'#(\d+)', seg)]
@@ -104,7 +105,7 @@ running=0
 note "── dispatch tick ($([ $DRY = 1 ] && echo DRY-RUN || echo live)) ── repo $REPO project #$PROJECT"
 
 # Issue numbers whose feat/<n>- branch exists = "coding has started". Used as a
-# BACKSTOP only: the skills (/implement) own the In Progress transition, but a
+# BACKSTOP only: the skills (/rig-task) own the In Progress transition, but a
 # headless agent that skips its set-status call still gets the card moved here.
 CODING=" $(git -C "$ROOT" for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null \
   | sed -nE 's#^(feat|fix)/([0-9]+)-.*#\2#p' | sort -u | tr '\n' ' ') "
@@ -149,8 +150,9 @@ while IFS=$'\t' read -r tag itemid num status lbls isclosed haspr depcsv; do
     fi
     if [ "$ready" = 1 ]; then
       isepic=no; case ",$lbls," in *",epic,"*) isepic=yes;; esac
-      if [ "$isepic" = yes ] && [ -n "$(git ls-remote --heads origin "epic/$num-*" 2>/dev/null)" ]; then
-        # someone already ran /epic start <n> by hand — don't double-dispatch
+      if [ "$isepic" = yes ] && [ -n "$(git ls-remote --heads origin "$num-*" 2>/dev/null)" ]; then
+        # someone already ran /rig-epic start <n> by hand — don't double-dispatch
+        # (rig-epic's integration branch is "<parent>-<slug>", no "epic/" prefix)
         note "  skip #$num: integration branch already exists (started by hand?)"
       else
         READY+=("$itemid|$num|$isepic")
@@ -168,10 +170,10 @@ for entry in "${READY[@]:-}"; do
   [ "$running" -ge "$MAX_CONCURRENT" ] && { note "  cap reached — ${#READY[@]} ready card(s) wait for a free slot"; break; }
   IFS='|' read -r itemid num isepic <<<"$entry"
   if [ "$isepic" = yes ]; then
-    prompt="/epic start $num if it has no integration branch yet, then /epic run $num. Implement and merge each child into the integration branch. Do NOT run /epic finish — a human reviews the squash-to-main. Report the integration branch and per-child outcomes."
+    prompt="/rig-epic start $num if it has no integration branch yet, then /rig-epic run $num. Implement and merge each child into the integration branch. Do NOT run /rig-epic finish — a human reviews the squash-to-main. Report the integration branch and per-child outcomes."
     label="epic #$num (start+run)"
   else
-    prompt="/implement $num"
+    prompt="/rig-task $num"
     label="ticket #$num"
   fi
   if [ $DRY = 1 ] || [ -z "$PERMISSION_MODE" ]; then

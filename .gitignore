@@ -10,6 +10,13 @@ explorer/dist
 # local epic coordination state (integration-branch notes)
 .claude/epics/
 .claude/worktrees/
+.claude/rig-worktrees/
+
+# rig-epic transient coordination state
+.rig/epics/
 
 # dispatcher runtime state (per-ticket logs + pid locks)
 .claude/dispatch/
+
+# smithers durable-orchestration local state (machine-specific, gitignored upstream too)
+.smithers/
