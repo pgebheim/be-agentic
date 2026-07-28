@@ -86,9 +86,9 @@ several get built in parallel by separate agents.
 
 ## How this maps to the workflow
 
-- `[sprint]` features (F1, F5, F6) → `/sprint plan "<feature>"` → issues
-  that each land on `main` on their own; F5/F6 can run as parallel
-  `/implement`s.
-- `[epic]` features (F2, F3, F4) → `/epic plan "<feature>"` → a parent +
-  interleaving children on an integration branch, then `/epic run` →
-  `/epic review` → `/epic finish`.
+- `[sprint]` features (F1, F5, F6) → `/rig-sprint plan "<feature>"` →
+  issues that each land on `main` on their own; F5/F6 can run as parallel
+  `/rig-task`s.
+- `[epic]` features (F2, F3, F4) → `/rig-epic plan "<feature>"` → a parent +
+  interleaving children on an integration branch, then `/rig-epic run` →
+  `/rig-epic review` → `/rig-epic finish`.

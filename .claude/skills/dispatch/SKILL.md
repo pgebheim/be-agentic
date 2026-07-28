@@ -21,8 +21,8 @@ built — moving a card to Todo is the "go" signal. See
 
 ## Two ways the work gets kicked off (both shown in the demo)
 
-- **Manually:** run `/epic start <n>` + `/epic run <n>` (or `/implement
-  <n>`) yourself, right now. Direct, you watch it live.
+- **Manually:** run `/rig-epic start <n>` + `/rig-epic run <n>` (or
+  `/rig-task <n>`) yourself, right now. Direct, you watch it live.
 - **By the loop:** move the card to Todo and let the dispatcher grab it on
   its next tick. Same skills, just triggered by the board.
 
@@ -68,16 +68,16 @@ launch step (it still reconciles the board live).
    Backlog/Todo placement.
 2. **Find ready cards:** in Todo, open, labeled `sprint` or `epic` (child
    `feature` issues are driven by their epic's run, not dispatched
-   directly), with every `Depends on:` issue closed, and no live
-   implementer / open PR.
+   directly), with every `Blocked by:` (or older `Depends on:`) issue closed,
+   and no live implementer / open PR.
 3. **Respect the cap** (`DISPATCH_MAX`, default 2 concurrent). Extra ready
    cards wait for a free slot.
 4. **Dispatch** (only when `DISPATCH_PERMS` is set): move the card to In
    Progress, add the `in-progress` label, and launch a headless `claude`
    implementer:
-   - sprint ticket → `/implement <n>`
-   - epic → `/epic start <n>` (if needed) then `/epic run <n>`, stopping
-     before `/epic finish` (a human squashes to main)
+   - sprint ticket → `/rig-task <n>`
+   - epic → `/rig-epic start <n>` (if needed) then `/rig-epic run <n>`,
+     stopping before `/rig-epic finish` (a human squashes to main)
    Output goes to `.claude/dispatch/<n>.log`; the PID to `<n>.lock`.
 
 ## Procedure for this skill

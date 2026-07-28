@@ -52,16 +52,17 @@ gh issue create --title "<short, action-oriented>" \
 ## Implementation steps
 1. ...
 
-## Depends on
+## Blocked by
 #<n>, #<n>   (omit if none)
 EOF
 )"
 ```
 
 For a multi-ticket feature, state the dependency order explicitly and put
-`Depends on: #N` in each dependent issue's body — that's what the sprint/
-epic phasers read. Foundational work first, dependent work after. Keep
-each ticket small enough for one agent session (roughly 1–3 files).
+`Blocked by: #N` in each dependent issue's body — that's what `/rig-sprint`
+and `/rig-epic` read to group items into phases. Foundational work first,
+dependent work after. Keep each ticket small enough for one agent session
+(roughly 1–3 files).
 
 ## How you work
 

@@ -2,11 +2,15 @@
 # set-status.sh <issue-number> <Status>  — set a card's Project board Status.
 #
 # This is how the skills OWN status transitions (the Kanban reflects work as it
-# happens, the way Linear's native integration used to): /implement sets
-# "In Progress" on start and "In Review" when the PR opens; /epic sets the epic
-# card "In Progress" on start. "Done" is handled by GitHub's built-in
+# happens, the way Linear's native integration used to): /rig-task sets
+# "In Progress" on start and "In Review" when the PR opens; /rig-epic sets the
+# epic card "In Progress" on start. "Done" is handled by GitHub's built-in
 # "Item closed -> Done" workflow. The dispatcher's reconcile is only a backstop
 # for steps a (headless) agent skips.
+#
+# NOTE: rig's skills don't call this script directly (they drive tracker
+# state themselves via gh/Linear MCP calls per .rig/config.json). It remains
+# available for /dispatch and any manual use.
 #
 # Usage:  .claude/scripts/set-status.sh 37 "In Progress"
 #

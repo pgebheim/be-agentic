@@ -10,6 +10,17 @@ explorer/dist
 # local epic coordination state (integration-branch notes)
 .claude/epics/
 .claude/worktrees/
+.claude/rig-worktrees/
+
+# rig-epic transient coordination state
+.rig/epics/
 
 # dispatcher runtime state (per-ticket logs + pid locks)
 .claude/dispatch/
+
+# smithers: the vendored workflow/ui .tsx files under .smithers/ are committed
+# (they're the durable-workflow definitions, like CI YAML) — only `smithers
+# init`'s machine-specific output is local state. Add those once that command
+# has actually been run in this repo:
+.smithers/agents.ts
+.smithers/*.local.*

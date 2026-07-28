@@ -44,7 +44,7 @@ can report but never disturb them. See `.claude/WORKFLOW.md`.
    trace (what it's doing). If a worktree shows no diff and the log shows
    it waiting, say so plainly.
 3. Stay read-only. Never edit, never dispatch, never merge from here — for
-   that, use `/dispatch`, `/implement`, or `/epic`.
+   that, use `/dispatch`, `/rig-task`, or `/rig-epic`.
 
 ## Watch mode (pretty live dashboard)
 

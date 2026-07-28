@@ -1,0 +1,40 @@
+{
+  "$schema": "./schema.json",
+  "project": {
+    "name": "be-agentic",
+    "repo": "pgebheim/be-agentic"
+  },
+  "runtime": {
+    "packageManager": "none",
+    "installCommand": "cargo fetch"
+  },
+  "test": {
+    "command": "cargo test"
+  },
+  "sourceScope": ["crates", "explorer/src", "tools"],
+  "vcs": {
+    "defaultBranch": "main",
+    "baseRef": "origin/main",
+    "branchConvention": "feat/{ticket}-{slug}",
+    "protectedBranchMergeQueue": false
+  },
+  "tracker": {
+    "provider": "github",
+    "team": "pgebheim",
+    "ticketPrefix": "#",
+    "labelMapFile": ".claude/label-mapping.md",
+    "githubIntegration": false
+  },
+  "review": {
+    "patternsFile": ".claude/review-patterns.md",
+    "bot": "none",
+    "maxRounds": 5
+  },
+  "agents": {
+    "debugger": "debugger",
+    "reviewer": "reviewer",
+    "architect": "architect",
+    "qa": "qa",
+    "coder": "coder"
+  }
+}

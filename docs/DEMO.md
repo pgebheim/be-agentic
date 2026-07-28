@@ -19,8 +19,10 @@ drives a dispatcher loop). They coexist.
 
 1. **The board.** Open the Project. Columns: **Backlog → Todo → In
    Progress → In Review → Done**. Everything parked in Backlog; Todo
-   empty. Epics (#5 chain, #9 validator, #13 indexer) show their children
-   as **sub-issues** with a progress bar.
+   empty. Epics (#5 chain, #9 validator, #13 indexer) track their children
+   in `.rig/epics/<integration-branch>.json`, with `Part of #<epic>` in
+   each child's body as the human-readable backup (no native GitHub
+   sub-issue progress bar — that's rig's tracking model, not this repo's).
 2. **The spec.** `specs/prd.md` — the goal and features F1–F6 that became
    the board.
 3. **The suite.** `.claude/README.md` — the skills and agents. Point out
@@ -32,22 +34,22 @@ drives a dispatcher loop). They coexist.
 Show the integration-branch flow on one epic. In the repo:
 
 ```
-/epic start 5          # cuts epic/5-…, an integration branch off main
-/epic run 5            # implements children #6→#7→#8 in order,
+/rig-epic start 5      # cuts 5-…, an integration branch off main
+/rig-epic run 5        # implements children #6→#7→#8 in order,
                        # each as a child PR stacked on the integration branch
 ```
 
-What the audience sees: each child runs the full `/implement` loop
+What the audience sees: each child runs the full `/rig-task` loop
 (architect + qa spec review → red tests → green code → review gate →
 PR). Children merge into the integration branch as they go clean. When
 the queue empties:
 
 ```
-/epic review 5         # fresh-context multi-agent review of the merged shape
-/epic finish 5         # opens the squash-to-main PR — you eyeball + merge
+/rig-epic review 5     # fresh-context multi-agent review of the merged shape
+/rig-epic finish 5     # opens the squash-to-main PR — you eyeball + merge
 ```
 
-For a shorter manual beat, run a single ticket instead: `/implement <n>`.
+For a shorter manual beat, run a single ticket instead: `/rig-task <n>`.
 
 ## Path 2 — Autonomous (the board drives a dispatcher)
 
