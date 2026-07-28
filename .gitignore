@@ -18,5 +18,9 @@ explorer/dist
 # dispatcher runtime state (per-ticket logs + pid locks)
 .claude/dispatch/
 
-# smithers durable-orchestration local state (machine-specific, gitignored upstream too)
-.smithers/
+# smithers: the vendored workflow/ui .tsx files under .smithers/ are committed
+# (they're the durable-workflow definitions, like CI YAML) — only `smithers
+# init`'s machine-specific output is local state. Add those once that command
+# has actually been run in this repo:
+.smithers/agents.ts
+.smithers/*.local.*

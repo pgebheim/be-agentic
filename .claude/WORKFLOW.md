@@ -173,7 +173,11 @@ regex) to keep working against the new rig-based skills, not replaced by
 them.
 
 The intended long-term replacement is a **Smithers durable workflow**,
-vendored (draft, unwired) under `smithers/` — see `smithers/README.md`. Once
-upstream `rig-crank.tsx` (the board-operation workflow, in development) lands,
-it becomes the new board-polling engine and `/dispatch`/`/inspect` retire in
-favor of `smithers ui <runId>`.
+vendored (draft, unwired) under `.smithers/` — see
+`.smithers/RIG-WORKFLOWS.md`. Upstream's `rig-loop.tsx` (an autonomous build
+loop, landed but marked a first-pass **SKETCH**) is the closest analog, but
+it isn't a drop-in replacement yet: it drains everything ready in a given
+scope rather than gating on this repo's Project-board **Todo** column, which
+is the human "go" signal `/dispatch` respects. Adopting it means either
+accepting that behavior change or fencing every invocation with `scope`.
+`/dispatch`/`/inspect` stay the live path until that's resolved.

@@ -44,7 +44,7 @@ Project-specific, no rig equivalent:
   `/rig-epic` sessions, reconciling the Kanban from issue/PR state. Run it on
   a loop (`/loop 5m /dispatch`) and steer by moving cards into Todo. See
   "Autonomous execution" in `.claude/WORKFLOW.md` for its relationship to
-  the (draft, unwired) Smithers layer under `smithers/`.
+  the (draft, unwired) Smithers layer under `.smithers/`.
 - **`/inspect`** — read-only status of in-flight work: aggregate or deep
   dive, live worktree diff + streamed activity + board + PR. Mutates
   nothing. `.claude/scripts/inspect.sh --watch` renders a live dashboard.
@@ -114,5 +114,5 @@ children.
 - New capabilities gained for free: `/rig-debug`, `/rig-spike`, `/rig-tidy`,
   standalone `/rig-worktree`.
 - `/dispatch`/`/inspect` are unchanged in behavior but are now explicitly
-  documented as a bridge, pending a Smithers-based replacement (`smithers/`,
-  draft/unwired — see `smithers/README.md`).
+  documented as a bridge, pending a Smithers-based replacement (`.smithers/`,
+  draft/unwired — see `.smithers/RIG-WORKFLOWS.md`).
